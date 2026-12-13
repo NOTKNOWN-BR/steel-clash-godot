@@ -1,0 +1,75 @@
+{
+  "versao": 1,
+  "canais": [
+    {
+      "nome": "LK6 CORTES",
+      "plataforma": "YouTube",
+      "link": "https://www.youtube.com/@LK6Cortes",
+      "criado_em": "2026-12-13T09:22:22"
+    },
+    {
+      "nome": "LK6 Cortes",
+      "plataforma": "Facebook",
+      "link": "https://www.facebook.com/profile.php?id=61596997035299",
+      "criado_em": "2026-12-13T09:22:22"
+    },
+    {
+      "nome": "LK6 CORTES",
+      "plataforma": "TikTok",
+      "link": "https://www.tiktok.com/@lk6cortesinsanos",
+      "criado_em": "2026-12-13T09:22:22"
+    },
+    {
+      "nome": "Histórias Animadas",
+      "plataforma": "Facebook",
+      "link": "https://www.facebook.com/profile.php?id=61597321413525",
+      "criado_em": "2026-12-13T09:22:23"
+    },
+    {
+      "nome": "Histórias Animadas",
+      "plataforma": "Instagram",
+      "link": "https://www.instagram.com/lk6_cortes/",
+      "criado_em": "2026-12-13T09:22:23"
+    },
+    {
+      "nome": "Achadinhos Gerais BR",
+      "plataforma": "Facebook",
+      "link": "https://www.facebook.com/profile.php?id=61597324171403",
+      "criado_em": "2026-12-13T09:22:24"
+    },
+    {
+      "nome": "Ebooks",
+      "plataforma": "Kiwify",
+      "link": "https://kauanbug555-beep.github.io/ebooks/",
+      "criado_em": "2026-12-13T09:22:24"
+    },
+    {
+      "nome": "Universo Todo Dia",
+      "plataforma": "Facebook",
+      "link": "https://www.facebook.com/profile.php?id=61597471982324",
+      "criado_em": "2026-12-13T09:22:24"
+    },
+    {
+      "nome": "Universo Todo Dia",
+      "plataforma": "TikTok",
+      "link": "https://www.tiktok.com/@just.an.idea7",
+      "criado_em": "2026-12-13T09:22:25"
+    }
+  ],
+  "coletas": [
+    {
+      "canal": "LK6 CORTES",
+      "plataforma": "YouTube",
+      "data": "2026-12-13",
+      "coletado_em": "2026-12-13T09:23:04",
+      "fonte": "YouTube público (yt-dlp, sem login)",
+      "observacao": "aba que respondeu: Shorts; views recentes = soma dos últimos 19 vídeos da aba Shorts (consulta vídeo a vídeo) (2 sem contagem); inscritos: a fonte não deu (—); publicações: contagem da aba do canal; abas sem resposta: aba vídeos: [youtube:tab] @LK6Cortes: This channel does not have a videos tab",
+      "seguidores": null,
+      "visualizacoes": null,
+      "visualizacoes_recentes": 3125,
+      "publicacoes": 23,
+      "vendas": null,
+      "receita": null
+    }
+  ]
+}

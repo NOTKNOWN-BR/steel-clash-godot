@@ -1,0 +1,57 @@
+[
+  {
+    "nome": "Histórias Animadas",
+    "nicho": "histórias bíblicas",
+    "tom": "descontraído e respeitoso, narração calma",
+    "tipo": "biblica",
+    "estilo": "cinema",
+    "estilo_thumbnail": "cinema",
+    "produto_cta": "Conheça meus ebooks no link da descrição.",
+    "voz": "feminina",
+    "formato": "vertical",
+    "com_musica": true,
+    "com_legendas": true
+  },
+  {
+    "nome": "Canal Dark",
+    "nicho": "curiosidades e mistérios",
+    "tom": "misterioso e direto, sem enrolação",
+    "tipo": "explicacao",
+    "estilo": "dinamico",
+    "estilo_thumbnail": "dinamico",
+    "produto_cta": "Se inscreva no canal e ative o sininho.",
+    "voz": "masculina",
+    "formato": "vertical",
+    "com_musica": true,
+    "com_legendas": true
+  },
+  {
+    "nome": "Contador Viral",
+    "nicho": "histórias animadas com regra do mundo e contador",
+    "tom": "rápido, teatral e engraçado, cenas curtas de reação",
+    "tipo": "contador",
+    "estilo": "flat",
+    "estilo_thumbnail": "flat",
+    "produto_cta": "Comenta o que você faria e segue para a próxima história.",
+    "voz": "masculina",
+    "formato": "vertical",
+    "com_musica": true,
+    "com_legendas": true
+  },
+  {
+    "nome": "Histórias Reais em 3D",
+    "nicho": "histórias reais que parecem mentira, em animação 3D",
+    "tom": "gancho forte nos primeiros segundos, capítulos com virada, retenção até o fim, prova perto do fechamento",
+    "tipo": "historia_real",
+    "estilo": "3d",
+    "estilo_thumbnail": "3d",
+    "produto_cta": "Se inscreve no canal: toda semana tem uma história real nova, em animação 3D. Comenta a sua teoria!",
+    "voz": "masculina",
+    "formato": "horizontal",
+    "com_musica": true,
+    "com_legendas": true,
+    "duracao_min": 10,
+    "modo_animacao": "3d",
+    "kokoro_velocidade": 0.95
+  }
+]

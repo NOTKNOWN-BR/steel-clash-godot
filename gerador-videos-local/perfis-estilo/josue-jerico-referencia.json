@@ -1,0 +1,130 @@
+{
+  "nome": "josue-jerico-referencia",
+  "slug": "josue-jerico-referencia",
+  "fonte": "/home/hatch/workspace/video-viral-1min/video-final-v2.mp4",
+  "criado_em": "2026-12-13T08:57:06+00:00",
+  "versao_formato": 1,
+  "medicao": {
+    "arquivo": "video-final-v2.mp4",
+    "duracao_seg": 109.167,
+    "largura": 720,
+    "altura": 1280,
+    "proporcao": 0.5625,
+    "proporcao_rotulo": "9:16",
+    "orientacao": "vertical",
+    "fps": 24.0,
+    "paleta": [
+      {
+        "cor": "#CAA778",
+        "percentual": 23.5
+      },
+      {
+        "cor": "#B8956B",
+        "percentual": 16.7
+      },
+      {
+        "cor": "#21222A",
+        "percentual": 12.3
+      },
+      {
+        "cor": "#88A9BA",
+        "percentual": 12.0
+      },
+      {
+        "cor": "#6C5053",
+        "percentual": 11.6
+      }
+    ],
+    "cor": {
+      "brilho_medio": 144.6,
+      "contraste_desvio_luminancia": 56.4,
+      "saturacao_media_hsv": 0.365
+    },
+    "ritmo": {
+      "cortes": 15,
+      "cenas": 16,
+      "cortes_por_minuto": 8.24,
+      "duracao_media_cena_seg": 6.82,
+      "duracao_mediana_cena_seg": 5.62,
+      "tempos_cortes_seg": [
+        6.0,
+        10.75,
+        16.0,
+        30.25,
+        33.5,
+        35.25,
+        38.0,
+        45.75,
+        54.25,
+        57.0,
+        61.0,
+        75.25,
+        86.25,
+        94.5,
+        99.75
+      ],
+      "limiar_mad": 25.0,
+      "limiar_histograma": 0.15,
+      "metodo": "diferença entre quadros amostrados: corte quando a diferença média por canal (MAD) e a distância de histograma RGB passam dos limiares; candidatos a menos de 0,5 s fundem num corte só"
+    },
+    "legenda": {
+      "detectada": true,
+      "posicao": "inferior",
+      "centro_y_frac": 0.931,
+      "altura_faixa_frac": 0.063,
+      "altura_texto_frac": 0.0219,
+      "altura_texto_px": 28,
+      "cor_texto": "#E8DEDB",
+      "confianca": 0.95,
+      "persistencia_frac_quadros": 0.99,
+      "faixas_candidatas": [
+        {
+          "inicio_frac": 0.053,
+          "fim_frac": 0.141,
+          "centro_frac": 0.097,
+          "pico_bordas": 0.177
+        },
+        {
+          "inicio_frac": 0.863,
+          "fim_frac": 0.9,
+          "centro_frac": 0.881,
+          "pico_bordas": 0.121
+        },
+        {
+          "inicio_frac": 0.9,
+          "fim_frac": 0.963,
+          "centro_frac": 0.931,
+          "pico_bordas": 0.469
+        },
+        {
+          "inicio_frac": 0.963,
+          "fim_frac": 0.966,
+          "centro_frac": 0.964,
+          "pico_bordas": 0.094
+        }
+      ],
+      "metodo": "densidade de bordas horizontais fortes por linha, média dos quadros amostrados; faixa persistente com pico >= 0.08 é candidata a texto (sem OCR, nenhum texto é lido)",
+      "observacao": "estimativa por bordas, sem OCR: título/logo também gera faixa candidata (ver faixas_candidatas); cena muito detalhada pode gerar falso positivo; a cor do texto pode vir dessaturada porque os quadros são reduzidos antes de medir"
+    },
+    "movimento": {
+      "variacao_mediana_entre_quadros": 2.89,
+      "nivel": "leve",
+      "camera": "não separável: a variação mistura personagem, câmera e troca de legenda",
+      "metodo": "mediana da diferença média por canal (MAD, 0-255) entre quadros amostrados vizinhos dentro da cena, a 4 fps"
+    },
+    "amostragem": {
+      "fps_amostra": 4,
+      "largura_amostra_px": 180,
+      "altura_amostra_px": 320,
+      "quadros_amostrados": 437,
+      "resolucao_tempo_corte_seg": 0.25
+    },
+    "limites": [
+      "percentuais da paleta e médias de cor vêm de quadros amostrados e reduzidos: são aproximados",
+      "ritmo de corte é estimativa por diferença de quadros: dissolve/fade escapa, corte entre cenas parecidas pode escapar, flash/explosão pode contar como corte",
+      "legenda é estimativa por bordas, sem OCR: posição/altura/cor são aproximadas e título/logo também gera faixa",
+      "movimento não separa câmera de personagem/legenda",
+      "fonte da legenda, ritmo da narração e conteúdo não são medidos (só formato visual)"
+    ]
+  }
+}

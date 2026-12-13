@@ -1,0 +1,18 @@
+# Dependências do Gerador de Vídeos Local (tudo grátis, sem chave de API)
+gradio>=4.0
+edge-tts>=6.1
+pillow>=10.0
+numpy>=1.26
+# Piper: narração neural offline (voz pt-BR, baixa o modelo na 1ª vez).
+# Se a instalação dele falhar no seu PC, pode remover esta linha:
+# o app continua funcionando com edge-tts e pyttsx3.
+piper-tts>=1.0
+# yt-dlp: caça de ideias no YouTube (busca sem chave de API).
+yt-dlp>=2024.1.1
+# ElevenLabs: usa só urllib da biblioteca padrão, sem dependência nova.
+# A chave da API (opcional, plano grátis ~10.000 caracteres/mês) vai no
+# campo da interface e fica salva em config.json, só no seu PC.
+# pyttsx3 é o fallback de narração offline (usa espeak no Linux).
+# Se a instalação dele falhar no seu PC, pode remover esta linha:
+# o app continua funcionando com edge-tts e Piper.
+pyttsx3>=2.90
