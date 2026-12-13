@@ -1,0 +1,1498 @@
+"""
+gerador/animacao.py — Animação 2D de verdade, local e gratuita.
+
+Diferente do modo ilustrado (imagem parada com zoom/pan de câmera), aqui
+cada quadro é desenhado de novo com PIL:
+
+- personagens chibi flat de contorno preto grosso, cabeça grande, olhos
+  ovais enormes e boca expressiva, andando, gesticulando, orando,
+  lutando ou reagindo conforme a narração;
+- cores chapadas saturadas, símbolos visuais (chifres, veia de raiva,
+  lágrimas, moedas, confetes), balões, etiquetas e contador gráfico;
+- elenco e cenário coerentes com o trecho narrado: marinheiros no navio,
+  ovelhas com o pastor, Golias maior que Davi, arca grande com animais,
+  leões com Daniel, escada do céu com anjos e assim por diante;
+- ambiente 2.5D com profundidade: quando o personagem anda, ele
+  ATRAVESSA o lugar — o cenário desliza no sentido contrário em
+  camadas com velocidades diferentes (céu/prédios longe/prédios perto
+  com volume/props da rua/chão em perspectiva/primeiro plano), na
+  velocidade do passo, sem efeito esteira; parado, o ambiente segue
+  vivo (nuvens, pássaros, ondas, gente e carro passando);
+- câmera que acompanha quem anda, com push-in leve.
+
+Não é difusão de vídeo tipo Sora — isso não roda em CPU para vídeo longo.
+É animação 2D procedural, código original, sem internet e sem GPU.
+
+Desempenho: os quadros são desenhados numa resolução interna menor
+(480p no lado curto; menos em vídeos muito longos) e ampliados pelo
+ffmpeg na montagem. Assim, um vídeo de 1–10 min anima em tempo aceitável
+numa CPU comum e um de 40–60 min continua viável (10 poses/s internos).
+"""
+
+import functools
+import math
+import random
+import re
+import unicodedata
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+from . import imagens as mod_imagens
+
+# Tipos com personagem/cena animada prontos. Qualquer outro tipo cai para
+# o personagem genérico animado; tipo desconhecido usa a cena ilustrada.
+TIPOS_SUPORTADOS = {
+    "biblica", "historia", "terror", "motivacional", "propaganda",
+    "tutorial", "comedia", "explicacao", "receita", "noticia",
+    "gameplay", "outro", "geral", "contador", "historia_real",
+}
+
+# Palavras que pedem elementos animados específicos no fundo. A busca é
+# por palavra inteira: "marca" não pode virar "mar" (e barco) no terror.
+_AGUA = ("mar", "oceano", "praia", "onda", "ondas", "navio", "barco",
+         "peixe", "baleia", "rio", "lago")
+_CHUVA = ("chuva", "tempestade", "relampago", "trovao")
+_FOGO = ("fogo", "sarca", "chama", "fornalha", "incendio")
+_NEVE = ("neve", "gelo", "inverno")
+_NOITE = ("noite", "lua", "estrelas", "trevas")
+_CIDADE = ("cidade", "rua", "predio", "babilonia", "ninive")
+_CAMPO = ("campo", "pastor", "ovelha", "ovelhas", "rebanho", "fazenda",
+          "floresta", "mata", "arvore", "arvores", "vale")
+_DESERTO = ("deserto", "areia", "duna", "dunas", "camelo", "camelos",
+            "caravana")
+
+
+def _normalizar(texto: str) -> str:
+    """Minúsculas sem acentos, para casar cenas sem depender de grafia."""
+    texto = unicodedata.normalize("NFKD", (texto or "").lower())
+    return "".join(c for c in texto if not unicodedata.combining(c))
+
+
+def _tem(texto: str, *frases: str) -> bool:
+    """True se alguma palavra/frase inteira aparece no texto normalizado."""
+    for frase in frases:
+        frase = _normalizar(frase)
+        if re.search(r"(?<![a-z0-9])" + re.escape(frase) + r"(?![a-z0-9])",
+                     texto):
+            return True
+    return False
+
+
+def suportada(tipo: str, estilo_chave: str = None) -> bool:
+    """True se o tipo tem cena animada pronta (todos os tipos do app têm)."""
+    return (tipo or "geral") in TIPOS_SUPORTADOS
+
+
+def parametros_render(largura: int, altura: int, duracao_total: float):
+    """(largura_interna, altura_interna, fps) conforme a duração total.
+
+    Animação limitada, como no cartoon flat de referência: 15 poses
+    por segundo em vídeos de até 12 min (o ffmpeg duplica cada pose
+    exatamente 2x até os 30 fps da saída, sem cadência irregular).
+    Vídeos mais longos usam 10 poses/s (duplicação exata de 3x) numa
+    resolução interna menor, para o render continuar viável na CPU.
+    """
+    if duracao_total <= 12 * 60:
+        lado_curto, fps = 480, 15
+    elif duracao_total <= 25 * 60:
+        lado_curto, fps = 432, 10
+    else:
+        lado_curto, fps = 360, 10
+    escala = lado_curto / min(largura, altura)
+    w = max(160, int(round(largura * escala)) // 2 * 2)
+    h = max(160, int(round(altura * escala)) // 2 * 2)
+    return w, h, fps
+
+
+def _misturar(cor_a, cor_b, t):
+    return tuple(int(cor_a[i] + (cor_b[i] - cor_a[i]) * t) for i in range(3))
+
+
+def _escurecer(cor, fator):
+    return tuple(max(0, min(255, int(c * fator))) for c in cor)
+
+
+def _clarear(cor, fator):
+    """Clareia em direção ao branco (luz), sem estourar o canal."""
+    return tuple(max(0, min(255, int(c + (255 - c) * (fator - 1.0))))
+                 for c in cor)
+
+
+CONTORNO = (24, 27, 36)
+# Contorno do ambiente: escuro, mas não preto puro. O personagem continua
+# sendo o elemento de linha mais forte; fundo distante perde a linha.
+CONTORNO_AMBIENTE = (48, 55, 68)
+
+# Direção de arte: poucas famílias de cor por cena, cenário dessaturado e
+# personagem como acento. Valores (topo do céu, base do céu, sol/lua,
+# chão, camada distante). A perspectiva atmosférica mistura as camadas
+# longe com a cor da base do céu.
+_PALETAS_ARTE = {
+    "dia": ((82, 150, 208), (214, 238, 247), (255, 214, 102),
+            (126, 164, 112), (112, 150, 178)),
+    "comedia": ((86, 154, 210), (220, 240, 244), (255, 214, 102),
+                (126, 164, 112), (116, 152, 178)),
+    "mar": ((76, 148, 206), (216, 240, 248), (255, 214, 102),
+            (42, 116, 166), (104, 148, 180)),
+    "amanhecer": ((104, 112, 176), (250, 208, 170), (255, 220, 140),
+                  (142, 150, 112), (126, 128, 168)),
+    "por_do_sol": ((78, 76, 134), (244, 168, 116), (255, 198, 110),
+                   (104, 96, 92), (92, 88, 126)),
+    "deserto": ((96, 164, 214), (242, 226, 190), (255, 222, 128),
+                (216, 184, 128), (190, 158, 116)),
+    "floresta": ((88, 152, 192), (218, 240, 216), (255, 226, 146),
+                 (96, 150, 96), (92, 138, 132)),
+    "noite": ((18, 30, 66), (58, 80, 124), (238, 236, 218),
+              (42, 58, 78), (38, 54, 88)),
+    "tempestade": ((52, 62, 82), (112, 124, 140), (220, 222, 214),
+                   (66, 78, 84), (62, 74, 92)),
+    "neve": ((132, 170, 204), (232, 242, 248), (255, 240, 210),
+             (222, 234, 242), (164, 190, 208)),
+    "terror": ((14, 14, 30), (54, 38, 62), (232, 228, 210),
+               (34, 36, 48), (30, 32, 52)),
+}
+
+
+def _saturar(cor, fator=1.16):
+    """Cor chapada e saturada (flat), preservando cinzas/escuros."""
+    r, g, b = [c / 255.0 for c in cor[:3]]
+    mx, mn = max(r, g, b), min(r, g, b)
+    if mx - mn < 0.04:
+        return tuple(int(c) for c in cor[:3])
+    media = (mx + mn) / 2
+    def ajuste(c):
+        return max(0, min(255, int(round((media + (c - media) * fator) * 255))))
+    return (ajuste(r), ajuste(g), ajuste(b))
+
+
+@functools.lru_cache(maxsize=64)
+def _fonte_grafica(tamanho):
+    """Fonte bold arredondada do sistema (Windows/Linux), com fallback."""
+    import os
+    candidatos = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+        "C:/Windows/Fonts/segoeuib.ttf",
+    ]
+    for caminho in candidatos:
+        if os.path.exists(camada := caminho):
+            try:
+                return ImageFont.truetype(camada, max(10, int(tamanho)))
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+
+# ----------------------------------------------------------------------
+# Movimento: easing, antecipação, overshoot e IK de 2 ossos.
+# Técnicas estudadas em projetos de código aberto que já funcionam
+# (ver README, seção "Créditos de animação"): DragonBones (MIT) e
+# Godot Skeleton2D/TwoBoneIK/Jiggle (MIT) para o rig esquelético e o
+# IK; Rive runtimes (MIT) para máquinas de estado/blend de poses;
+# Motion Canvas (MIT) e Manim Community (MIT) para curvas de easing
+# (rate functions); OpenToonz (BSD-3) para timing/espaçamento e
+# câmera multiplano. Código original, só as técnicas foram aplicadas.
+# ----------------------------------------------------------------------
+
+def _clamp01(v):
+    return 0.0 if v < 0.0 else 1.0 if v > 1.0 else v
+
+
+def _lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def _ease_in_out(t):
+    """Suave nas pontas (smoothstep): o easing padrão de gestos."""
+    t = _clamp01(t)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _ease_out_cubic(t):
+    t = _clamp01(t)
+    return 1.0 - (1.0 - t) ** 3
+
+
+def _ease_in_cubic(t):
+    t = _clamp01(t)
+    return t ** 3
+
+
+def _ease_out_back(t, forca=1.70158):
+    """Passa um pouco do alvo e assenta (overshoot de desenho animado)."""
+    t = _clamp01(t)
+    u = t - 1.0
+    return 1.0 + (forca + 1.0) * u ** 3 + forca * u ** 2
+
+
+def _antecipacao(t, recuo=0.16):
+    """Recua um pouco antes de avançar: t em [0,1] -> posição com wind-up.
+
+    As junções têm derivada zero: o recuo não para de repente e o avanço
+    não arranca na velocidade máxima. O overshoot continua existindo,
+    mas nasce da mistura entre smoothstep e ease-out-back.
+    """
+    t = _clamp01(t)
+    if t < 0.28:
+        return -recuo * _ease_in_out(t / 0.28)
+    u = (t - 0.28) / 0.72
+    avanco = ((1.0 - u) * _ease_in_out(u)
+              + u * _ease_out_back(u, 1.25))
+    return -recuo + (1.0 + recuo) * avanco
+
+
+def _pulso(t, periodo=1.6, fase=0.0):
+    """Ciclo de gesto com antecipação + overshoot, repetindo sem tranco.
+
+    Devolve valor em torno de [0,1]: sobe com wind-up, segura um instante
+    no topo (moving hold) e volta suave. A amplitude muda de ciclo para
+    ciclo de forma determinística (e às vezes quase descansa), para o
+    gesto não virar um metrônomo idêntico a cena inteira.
+    """
+    bruto = (t / max(0.2, periodo)) + fase
+    ciclo = math.floor(bruto)
+    u = bruto - ciclo
+    # Hash determinístico simples: mesmo personagem/ciclo, mesma atuação;
+    # ciclos vizinhos e personagens com fases distintas não sincronizam.
+    sorte = (math.sin((ciclo + 1) * 12.9898 + fase * 78.233)
+             * 43758.5453) % 1.0
+    amplitude = 0.20 if sorte < 0.14 else 0.82 + 0.18 * sorte
+    if u < 0.42:
+        valor = _antecipacao(u / 0.42, 0.13)
+    elif u < 0.58:
+        f = (u - 0.42) / 0.16
+        valor = 1.0 + 0.02 * (math.sin(f * math.pi) ** 2)
+    else:
+        valor = 1.0 - _ease_in_out((u - 0.58) / 0.42)
+    return valor * amplitude
+
+
+def _hermite(f, p0, p1, m0, m1):
+    """Interpolação de Hermite com tangentes controladas (técnica de
+    waypoints do Synfig, só referência): liga poses-chave sem quina de
+    velocidade nas junções."""
+    f = _clamp01(f)
+    f2, f3 = f * f, f * f * f
+    return ((2 * f3 - 3 * f2 + 1) * p0
+            + (f3 - 2 * f2 + f) * m0
+            + (-2 * f3 + 3 * f2) * p1
+            + (f3 - f2) * m1)
+
+
+def _ik_dois_ossos(raiz, alvo, comp1, comp2, polo=1):
+    """IK analítico de 2 ossos (como o TwoBoneIK do Godot/DragonBones).
+
+    `polo` escolhe o lado da dobra: joelho para frente, cotovelo para
+    trás/baixo. Devolve a posição da junta do meio (joelho/cotovelo).
+    """
+    dx, dy = alvo[0] - raiz[0], alvo[1] - raiz[1]
+    dist = math.hypot(dx, dy)
+    maximo = (comp1 + comp2) * 0.999
+    if dist > maximo:
+        escala = maximo / max(1e-6, dist)
+        alvo = (raiz[0] + dx * escala, raiz[1] + dy * escala)
+        dx, dy = alvo[0] - raiz[0], alvo[1] - raiz[1]
+        dist = maximo
+    if dist < 1e-6:
+        return (raiz[0] + comp1, raiz[1])
+    # Lei dos cossenos: ângulo entre o primeiro osso e a linha até o alvo.
+    cos_a = (comp1 ** 2 + dist ** 2 - comp2 ** 2) / (2 * comp1 * dist)
+    cos_a = max(-1.0, min(1.0, cos_a))
+    ang_base = math.atan2(dy, dx)
+    ang = ang_base + polo * math.acos(cos_a)
+    return (raiz[0] + math.cos(ang) * comp1,
+            raiz[1] + math.sin(ang) * comp1)
+
+
+class CenaAnimada:
+    """Uma cena animada: `quadro(t)` devolve a imagem RGB no tempo t (s)."""
+
+    def __init__(self, cena: dict, tipo: str, estilo: dict,
+                 largura: int, altura: int, seed: int = 0):
+        self.cena = cena or {}
+        self.tipo = tipo or "geral"
+        self.estilo = estilo or {}
+        self.w, self.h = largura, altura
+        self.seed = seed
+        self.formato = str(self.cena.get("formato") or "")
+        self.visual = (self.cena.get("visual") or "").lower()
+        self.texto = (self.cena.get("texto") or "").lower()
+        self.busca = _normalizar(self.visual)
+        self.texto_norm = _normalizar(self.texto)
+        self.busca_tudo = self.busca + " " + self.texto_norm
+        self.rnd = random.Random(1000 + seed * 37)
+        # A cena é identificada pelo trecho narrado, não só por uma palavra
+        # solta do visual. É isso que impede ovelha no campo de batalha,
+        # "arca gigante" virando um gigante e "marca" virando barco.
+        self.chave_cena = self._detectar_cena()
+        chave = self.chave_cena
+
+        # A paleta da CENA manda (mar = azul, tempestade = cinza escuro,
+        # deserto = areia). Nos tipos de estúdio, a paleta do tipo manda
+        # para o tutorial não sair laranja por causa do estilo de edição.
+        paleta_cena, elementos = mod_imagens._escolher_cena(self.visual)
+        paletas_especificas = {"mar", "tempestade", "deserto", "noite",
+                               "neve", "floresta", "por_do_sol", "amanhecer"}
+        tipos_estudio = {"propaganda", "tutorial", "explicacao", "receita",
+                         "noticia", "gameplay"}
+        if self.tipo in mod_imagens._PALETAS_TIPO:
+            paleta_tipo = mod_imagens._PALETAS_TIPO[self.tipo][0]
+            if self.tipo in tipos_estudio:
+                paleta_nome = paleta_tipo
+            else:
+                paleta_nome = paleta_cena if paleta_cena in paletas_especificas \
+                    else paleta_tipo
+        else:
+            paleta_nome = paleta_cena
+        paleta_estilo = self.estilo.get("paleta")
+        if (self.tipo not in tipos_estudio
+                and paleta_nome not in paletas_especificas
+                and paleta_estilo in mod_imagens.PALETAS):
+            paleta_nome = paleta_estilo
+        if chave in {"historia_cidade", "comedia_rua", "noticia_rua",
+                     "noticia_repercussao", "explicacao_exemplo",
+                     "noe_inicio", "noe_construcao", "noe_animais",
+                     "daniel_babilonia", "jose_inicio", "davi_pastor",
+                     "davi_golias", "davi_medo", "davi_acampamento",
+                     "davi_riacho", "davi_confronto"}:
+            paleta_nome = "dia"
+        if chave in {"noe_pomba", "noe_arcoiris", "jonas_ninive",
+                     "jonas_final", "davi_final", "moises_final",
+                     "jose_final", "daniel_final", "jaco_betel",
+                     "jaco_familia"}:
+            paleta_nome = "amanhecer"
+        self.paleta_nome = paleta_nome
+        # Elementos só da descrição da cena; os do tipo (casa, livro,
+        # panela...) não entram em todas as cenas sem a narração pedir.
+        self.elementos = set(elementos)
+        (self.cor_topo, self.cor_base, self.cor_sol,
+         self.cor_chao, self.cor_mont) = [
+            _saturar(c) for c in mod_imagens.PALETAS[paleta_nome]]
+        # A paleta de arte substitui a paleta crua do modo ilustrado:
+        # céu respirável, distante lavado e acento reservado ao elenco.
+        if paleta_nome in _PALETAS_ARTE:
+            (self.cor_topo, self.cor_base, self.cor_sol,
+             self.cor_chao, self.cor_mont) = _PALETAS_ARTE[paleta_nome]
+
+        busca = self.busca
+        tudo = self.busca_tudo
+        self.dentro_peixe = chave == "jonas_peixe" or (
+            _tem(busca, "peixe", "baleia")
+            and _tem(tudo, "dentro", "engoliu", "profundezas", "barriga"))
+        self.interior = chave in {
+            "jonas_peixe", "moises_palacio", "jose_prisao", "jose_sonho",
+            "daniel_palacio", "daniel_oracao", "daniel_cova",
+            "terror_corredor", "terror_relogio", "terror_nota",
+            "tutorial_mesa", "tutorial_materiais", "tutorial_passo1",
+            "tutorial_passo2", "tutorial_passo3", "tutorial_dica", "tutorial_final",
+            "explicacao_quadro", "explicacao_ideia", "explicacao_detalhes",
+            "explicacao_resumo", "receita_cozinha", "receita_ingredientes",
+            "receita_preparo", "receita_panela", "receita_dica",
+            "receita_pronto", "noticia_estudio", "noticia_contexto",
+            "noticia_debate", "gameplay_setup",
+            "gameplay_partida", "gameplay_replay", "gameplay_estrategia",
+            "gameplay_final", "propaganda_palco", "propaganda_produto",
+            "propaganda_beneficios", "propaganda_clientes",
+            "propaganda_oferta", "propaganda_final",
+        }
+        self.barco = chave in {"jonas_navio", "jonas_tempestade"} or (
+            chave == "generica" and _tem(busca, "barco", "navio"))
+        self.arca = chave in {"noe_construcao", "noe_animais", "noe_diluvio",
+                              "noe_pomba", "noe_arcoiris"} or (
+            chave == "generica" and _tem(busca, "arca"))
+        self.mar_aberto = chave in {"moises_mar_aberto", "moises_travessia"}
+        self.tem_chuva = chave in {
+            "jonas_tempestade", "noe_diluvio", "historia_tempestade",
+            "motivacional_tempestade", "fabula_tempestade"} or (
+            chave == "generica" and _tem(busca, *_CHUVA))
+        self.tempestade = self.tem_chuva and (
+            chave in {"jonas_tempestade", "noe_diluvio",
+                      "historia_tempestade", "motivacional_tempestade"}
+            or _tem(tudo, "tempestade", "relampago", "trovao", "afundou"))
+        self.praia = chave in {"jonas_ninive", "jonas_final"} or (
+            chave == "generica" and _tem(busca, "praia"))
+        self.tem_agua = self.barco or chave in {
+            "noe_diluvio", "noe_pomba", "moises_pragas"} or (
+            chave == "generica" and _tem(busca, "mar", "oceano", "navio",
+                                         "barco", "onda", "ondas"))
+        if self.tem_agua and not self.barco and not self.arca \
+                and not self.dentro_peixe and chave == "generica":
+            # Mar genérico sem barco: personagem na margem, nunca sobre a água.
+            self.praia = True
+            self.tem_agua = False
+        self.tem_fogo = chave in {"moises_sarca", "davi_acampamento",
+                                  "davi_medo"} or (
+            chave == "generica" and _tem(busca, *_FOGO))
+        self.tem_neve = chave == "generica" and _tem(busca, *_NEVE)
+        self.noite = chave in {
+            "moises_sarca", "jose_sonho", "daniel_oracao", "daniel_cova",
+            "jaco_fuga", "jaco_escada", "jaco_luta", "terror_rua",
+            "terror_casa", "terror_corredor", "terror_relogio",
+            "terror_nota", "terror_final", "noticia_estudio"} or (
+            chave == "generica" and (_tem(busca, *_NOITE)
+                                     or self.tipo == "terror"))
+        self.noite = self.noite and not self.tempestade
+        self.egito = chave in {
+            "moises_escravidao", "moises_palacio", "moises_pragas",
+            "jose_caravana", "jose_egito", "jose_reencontro",
+            "jose_final"} or _tem(tudo, "egito", "piramide", "piramides",
+                                  "farao")
+        self.cidade_antiga = chave in {
+            "jonas_ninive", "jonas_final", "daniel_babilonia",
+            "jose_egito", "jose_reencontro", "jose_final",
+            "moises_escravidao"} or (
+            self.tipo == "biblica" and _tem(busca, "cidade antiga",
+                                            "babilonia", "ninive"))
+        self.cidade = chave in {
+            "historia_cidade", "historia_tempestade", "comedia_rua",
+            "motivacional_cidade", "explicacao_exemplo",
+            "noticia_rua", "noticia_repercussao", "noticia_final"} or (
+            chave == "generica" and _tem(busca, *_CIDADE)
+            and self.tipo != "biblica")
+        self.cidade_moderna = self.cidade
+        self.campo = chave in {
+            "davi_pastor", "noe_inicio", "noe_construcao", "noe_animais",
+            "jose_inicio", "jaco_trabalho", "jaco_familia",
+            "motivacional_campo", "historia_caminho", "historia_final"} or (
+            chave == "generica" and _tem(busca, *_CAMPO))
+        self.deserto = chave in {
+            "moises_escravidao", "moises_sarca", "jose_caravana",
+            "jaco_fuga", "jaco_escada", "jaco_betel", "jaco_caravana",
+            "jaco_reencontro"} or (
+            chave == "generica" and _tem(busca, *_DESERTO))
+        self.ovelhas = chave in {
+            "davi_pastor", "jose_inicio", "jaco_trabalho", "jaco_familia",
+            "noe_animais"} or (
+            chave == "generica" and _tem(busca, "ovelha", "ovelhas",
+                                         "rebanho"))
+        self.gigante = chave in {
+            "davi_golias", "davi_confronto", "davi_vitoria"} or (
+            chave == "generica" and _tem(busca, "golias", "gigante guerreiro"))
+        self.golias_distante = chave in {"davi_medo", "davi_acampamento"}
+        self.exterior = not self.interior
+        if self.tipo == "contador" or chave.startswith("contador_"):
+            self.cidade = True
+            self.cidade_moderna = True
+            self.campo = False
+            self.cor_chao = (104, 108, 118)
+
+        # Cores semânticas: mar é AZUL sempre; chão conforme o ambiente.
+        self.cor_agua = (28, 96, 154)
+        self.cor_agua_clara = (72, 150, 198)
+        if self.tempestade:
+            self.cor_agua = (14, 52, 92)
+            self.cor_agua_clara = (30, 84, 128)
+            self.cor_topo, self.cor_base = (38, 44, 62), (86, 94, 112)
+            self.cor_mont = (40, 48, 66)
+        if chave in {"moises_pragas"}:
+            self.cor_agua = (128, 34, 34)        # rio vermelho da praga
+            self.cor_agua_clara = (170, 58, 48)
+            self.cor_topo, self.cor_base = (42, 40, 58), (92, 82, 92)
+        if self.interior:
+            paredes = {
+                "tutorial": ((196, 220, 238), (226, 238, 246)),
+                "explicacao": ((176, 208, 232), (214, 232, 244)),
+                "receita": ((238, 214, 184), (248, 232, 204)),
+                "noticia": ((16, 32, 72), (34, 64, 116)),
+                "gameplay": ((34, 20, 66), (64, 34, 104)),
+                "propaganda": ((62, 24, 96), (112, 42, 92)),
+                "terror": ((18, 16, 28), (38, 32, 48)),
+            }
+            if self.tipo in paredes:
+                self.cor_topo, self.cor_base = paredes[self.tipo]
+            elif chave in {"daniel_cova"}:
+                self.cor_topo, self.cor_base = (52, 44, 40), (92, 76, 62)
+            elif chave in {"jose_prisao", "jose_sonho"}:
+                self.cor_topo, self.cor_base = (96, 86, 74), (138, 122, 102)
+            elif chave in {"moises_palacio", "daniel_palacio",
+                           "daniel_oracao"}:
+                self.cor_topo, self.cor_base = (214, 184, 138), (238, 216, 178)
+            self.cor_chao = _escurecer(self.cor_base, 0.72)
+        elif self.praia:
+            self.cor_chao = (232, 206, 164)      # areia
+        elif self.cidade_antiga:
+            self.cor_chao = (208, 180, 138)      # praça de pedra/areia
+        elif self.cidade:
+            self.cor_chao = (166, 162, 154)      # rua/calçada
+        elif self.deserto:
+            self.cor_chao = (218, 186, 130)      # areia do deserto
+        elif self.campo:
+            self.cor_chao = (104, 156, 98)        # grama só no campo
+        elif paleta_nome in ("dia", "comedia", "amanhecer"):
+            self.cor_chao = (172, 148, 112)       # terra/caminho
+
+        self._janela_casa = None
+        self.horizonte = int(self.h * (0.665 if self.h > self.w else 0.70))
+        # Vinheta suave (multiplicação) pré-calculada uma vez por cena.
+        yy, xx = np.mgrid[0:self.h, 0:self.w].astype(np.float32)
+        dist = ((xx / max(1, self.w) - 0.5) ** 2
+                + (yy / max(1, self.h) - 0.52) ** 2) ** 0.5
+        fator = np.clip(1.06 - dist * 0.42, 0.78, 1.0)
+        self._vinheta = Image.fromarray(
+            (np.repeat((fator * 255).astype(np.uint8)[:, :, None], 3, axis=2)),
+            "RGB")
+        self._ceu = self._fazer_ceu().convert("RGBA")
+        self._longe = self._fazer_camada_longe()
+        self._perto = self._fazer_camada_perto()
+        # Sementes fixas dos elementos móveis (nuvens, chuva, partículas).
+        self._nuvens = [(self.rnd.uniform(0, 1.3), self.rnd.uniform(0.04, 0.28),
+                         self.rnd.uniform(0.09, 0.16), self.rnd.uniform(0.008, 0.02))
+                        for _ in range(3)]
+        self._passaros = [(self.rnd.uniform(0, 1.2), self.rnd.uniform(0.10, 0.32),
+                           self.rnd.uniform(0.025, 0.045), self.rnd.uniform(0, 6.28))
+                          for _ in range(3)]
+        self._gotas = [(self.rnd.uniform(0, 1), self.rnd.uniform(0, 1),
+                        self.rnd.uniform(0.55, 0.95)) for _ in range(90)]
+        self._flocos = [(self.rnd.uniform(0, 1), self.rnd.uniform(0, 1),
+                         self.rnd.uniform(0.05, 0.12), self.rnd.uniform(0, 6.28))
+                        for _ in range(70)]
+        self._faiscas = [(self.rnd.uniform(-0.06, 0.06), self.rnd.uniform(0, 1),
+                          self.rnd.uniform(0.25, 0.5)) for _ in range(36)]
+        self._estrelas = [(self.rnd.uniform(0, 1), self.rnd.uniform(0, 0.5),
+                           self.rnd.uniform(0, 6.28)) for _ in range(70)]
+        self._ovelhas_pos = [(0.13, 0.845, 0.85, 0.4),
+                             (0.27, 0.895, 1.0, 2.2),
+                             (0.73, 0.855, 0.9, 4.1),
+                             (0.88, 0.905, 1.05, 5.5)]
+        # --- Ambiente 2.5D: deslocamento do mundo -------------------------
+        # `_ritmo_viagem` = velocidade do cenário em relação ao passo de
+        # quem anda (1.0 = atravessando o lugar; 0 = cena parada com
+        # cenário fixo, ex.: navio, arca, interior, cova). `_desloc` é o
+        # deslocamento acumulado do mundo em px da resolução base,
+        # recalculado a cada quadro em `quadro()`; `_escala_render`
+        # vale 1.0 no fundo e 1.5 no overlay supersampleado.
+        self._w_base, self._h_base = largura, altura
+        self._desloc = 0.0
+        self._escala_render = 1.0
+        self._off_perto = 0.0
+        self._ritmo_viagem = self._calcular_ritmo_viagem()
+
+    def _calcular_ritmo_viagem(self) -> float:
+        """Quanto o cenário desliza enquanto o elenco atravessa o lugar.
+
+        Modelado no Parallax2D do Godot (MIT): cada camada tem um
+        `scroll_scale` em relação à câmera; aqui a "câmera" acompanha
+        quem anda, então cena de caminhada tem ritmo 1.0 (chão na
+        velocidade do passo), fuga é mais rápido e cena parada de rua
+        ganha só uma deriva lenta de câmera (0.30). Cena com cenário
+        fixo (navio, arca, interior, dentro do peixe) não desliza.
+        """
+        chave = self.chave_cena
+        if (chave == "contador_capa" or self.interior or self.barco
+                or self.arca or self.dentro_peixe):
+            return 0.0
+        if chave.startswith("contador_"):
+            return 1.0
+        if chave in {"historia_tempestade", "jaco_fuga", "terror_casa"}:
+            return 1.55
+        if chave in {"historia_cidade", "historia_caminho",
+                     "motivacional_trilha", "motivacional_floresta",
+                     "motivacional_cidade", "motivacional_tempestade",
+                     "comedia_rua", "daniel_babilonia", "jose_caravana",
+                     "jaco_caravana", "moises_travessia"}:
+            return 1.0
+        if chave in {"historia_final", "historia_encruzilhada",
+                     "comedia_surpresa", "comedia_final", "noticia_rua",
+                     "noticia_repercussao", "noticia_final",
+                     "explicacao_exemplo", "motivacional_por_sol",
+                     "motivacional_final", "jonas_ninive", "jonas_final"}:
+            return 0.30
+        if chave == "generica" and self.exterior:
+            if _tem(self.busca, "fugir", "fugiu", "correr", "correndo",
+                    "escapou"):
+                return 1.55
+            if _tem(self.busca, "andar", "andando", "caminhar", "viagem",
+                    "estrada", "caravana"):
+                return 1.0
+            if _tem(self.busca, "carregar", "carregando"):
+                return 0.8
+        return 0.0
+
+    def _velocidade_viagem(self) -> float:
+        """Velocidade do chão (px/s na resolução base) = velocidade do pé.
+
+        O pé de apoio percorre 2*alcance (0.28*A) em 55% do ciclo de
+        2*pi/5.6 s, ou seja ~0.454*A/s; A é a altura típica do herói.
+        Casar o chão com o pé é o que mata o efeito esteira.
+        """
+        if self._ritmo_viagem <= 0:
+            return 0.0
+        base = min(self._h_base * 0.292, self._w_base * 0.55) \
+            if self._h_base >= self._w_base else self._h_base * 0.60
+        return 0.454 * base * 1.10 * self._ritmo_viagem
+
+    def _deslocamento(self, t: float) -> float:
+        """Deslocamento acumulado do mundo até o tempo t (px base).
+
+        Arranca suave (derivada zero em t=0, plena em ~1 s) para a
+        câmera não dar tranco no corte da cena.
+        """
+        v = self._velocidade_viagem()
+        if v <= 0 or t <= 0:
+            return 0.0
+        return v * (t - 0.45 * math.tanh(t / 0.45))
+
+    def _dx(self, fator: float) -> float:
+        """Deslocamento de uma camada em px do render atual."""
+        return self._desloc * fator * self._escala_render
+
+    def _hash_mundo(self, indice: int, sal: int = 0) -> float:
+        """Pseudo-aleatório estável por posição do mundo (0..1).
+
+        Prédios/props gerados por índice do mundo: o mesmo prédio é o
+        mesmo em todos os quadros e a rua nunca acaba (repeat do
+        Parallax2D do Godot, sem textura emendada).
+        """
+        x = (indice * 2654435761 + sal * 40503
+             + self.seed * 97) & 0xFFFFFFFF
+        x ^= x >> 13
+        x = (x * 1274126177) & 0xFFFFFFFF
+        x ^= x >> 16
+        return x / 0xFFFFFFFF
+
+    def _slots_mundo(self, larg_slot: float, fator: float):
+        """(índice, x na tela) dos slots do mundo visíveis agora.
+
+        `larg_slot` em px do render atual; `fator` é o scroll_scale da
+        camada (longe < 1 < primeiro plano).
+        """
+        desloc = self._dx(fator)
+        i0 = math.floor(desloc / larg_slot) - 1
+        i1 = math.floor((desloc + self.w) / larg_slot) + 1
+        for i in range(i0, i1 + 1):
+            yield i, i * larg_slot - desloc
+
+    def _detectar_cena(self) -> str:
+        """Identifica a cena pelo trecho narrado (e, no genérico, pelo visual).
+
+        As histórias prontas têm assinatura própria para cada cena; assim o
+        elenco/cenário acompanha a narração em vez de repetir um personagem
+        andando num campo qualquer.
+        """
+        t = self.texto_norm
+        v = self.busca
+        tudo = self.busca_tudo
+        if self.tipo == "contador" or self.formato == "contador" or _tem(v, "contador"):
+            if _tem(tudo, "tela capa", "capa final", "total final"):
+                return "contador_capa"
+            if _tem(tudo, "twist", "mas ai", "so que", "preco", "consequencia"):
+                return "contador_twist"
+            if _tem(tudo, "regra", "premissa", "neste mundo", "nesse mundo", "gancho"):
+                return "contador_gancho"
+            return "contador_escala"
+        assinaturas = [
+            # Jonas
+            ("jonas_tempestade", ("marinheiros descobriram", "lancado ao mar")),
+            ("jonas_peixe", ("dentro do peixe", "peixe engoliu jonas")),
+            ("jonas_ninive", ("foi a ninive e pregou", "vomitar jonas na praia")),
+            ("jonas_navio", ("pegou um navio", "fugir de deus")),
+            ("jonas_final", ("historia de jonas lembra",)),
+            # Davi e Golias
+            ("davi_vitoria", ("pedra voou certeira", "golias caiu")),
+            ("davi_confronto", ("girou a funda", "venho em nome do senhor")),
+            ("davi_riacho", ("cinco pedrinhas", "armadura, mas era pesada")),
+            ("davi_acampamento", ("levar comida para os irmaos",)),
+            ("davi_medo", ("quarenta dias, golias", "rei saul")),
+            ("davi_golias", ("gigante chamado golias", "quase tres metros")),
+            ("davi_pastor", ("jovem pastor chamado davi", "cuidava das ovelhas")),
+            ("davi_final", ("licao de davi",)),
+            # Moisés
+            ("moises_sarca", ("sarca queimando", "tira as sandalias")),
+            ("moises_mar_aberto", ("mar se abriu", "levantou o cajado")),
+            ("moises_travessia", ("atravessou em terra seca", "aguas voltaram")),
+            ("moises_pragas", ("dez pragas", "agua virou sangue")),
+            ("moises_palacio", ("deixa o meu povo ir", "farao se recusou")),
+            ("moises_escravidao", ("viviam escravo no egito", "vivia escravo no egito")),
+            ("moises_final", ("historia de moises nos ensina",)),
+            # Noé
+            ("noe_animais", ("animais vieram de dois em dois",)),
+            ("noe_diluvio", ("choveu por quarenta dias", "dentro da arca")),
+            ("noe_pomba", ("soltou uma pomba", "ramo de oliveira")),
+            ("noe_arcoiris", ("no arco-iris, deus fez uma promessa",)),
+            ("noe_construcao", ("construiu uma arca enorme",)),
+            ("noe_inicio", ("construa uma arca", "mundo estava cheio de maldade")),
+            # José
+            ("jose_inicio", ("tunica colorida", "filho favorito de jaco")),
+            ("jose_caravana", ("venderam jose como escravo", "mercadores que iam")),
+            ("jose_prisao", ("casa de potifar", "jogado na prisao")),
+            ("jose_sonho", ("interpretou os sonhos", "farao teve sonhos")),
+            ("jose_egito", ("sete anos de fartura", "guardou comida")),
+            ("jose_reencontro", ("irmaos de jose foram ao egito", "jose perdoou")),
+            ("jose_final", ("historia de jose ensina",)),
+            # Daniel
+            ("daniel_final", ("historia de daniel mostra",)),
+            ("daniel_cova", ("foi jogado na cova", "fechado a boca dos leoes")),
+            ("daniel_oracao", ("abriu a janela e orou", "orou tres vezes")),
+            ("daniel_palacio", ("lei proibindo orar", "armadilha")),
+            ("daniel_babilonia", ("levado cativo para a babilonia",)),
+            # Jacó
+            ("jaco_escada", ("escada que ligava a terra ao ceu", "pedra de travesseiro")),
+            ("jaco_betel", ("chamou o lugar de betel", "casa de deus")),
+            ("jaco_luta", ("anjo lutou com jaco", "so te deixo se me abencoares")),
+            ("jaco_caravana", ("vau do rio jaboque", "rebanho enorme")),
+            ("jaco_trabalho", ("sete anos por raquel", "quatorze anos de trabalho")),
+            ("jaco_reencontro", ("esau veio ao encontro", "abraco e perdao")),
+            ("jaco_familia", ("doze filhos", "doze tribos")),
+            ("jaco_fuga", ("prato de lentilhas", "teve que fugir de casa")),
+        ]
+        for chave, frases in assinaturas:
+            if _tem(t, *frases):
+                return chave
+
+        # Modelos dos outros tipos: cada cena do roteiro pronto tem visual
+        # e ação próprios (mesa de trabalho, cozinha, estúdio, rua...).
+        por_tipo = {
+            "historia": [
+                ("historia_cidade", ("cidade dia rua pessoas", "lugar comum")),
+                ("historia_tempestade", ("tempestade cidade", "acontecimento inesperado")),
+                ("historia_encruzilhada", ("encruzilhada", "decisao nao foi facil")),
+                ("historia_caminho", ("amanhecer caminho", "passo a passo")),
+                ("historia_final", ("por do sol montanhas", "licao ficou clara")),
+            ],
+            "terror": [
+                ("terror_rua", ("rua vazia", "noite escuro rua")),
+                ("terror_casa", ("casa janela", "sombra no canto")),
+                ("terror_corredor", ("corredor vazio", "porta que se abre sozinha")),
+                ("terror_relogio", ("tres da manha", "relogio porta")),
+                ("terror_nota", ("marca no chao", "bilhete com uma unica frase")),
+                ("terror_final", ("ninguem explica o que aconteceu", "nao olha para tras")),
+            ],
+            "motivacional": [
+                ("motivacional_tempestade", ("tempestade montanhas", "dias dificeis")),
+                ("motivacional_trilha", ("trilha montanha", "continuar um dia de cada vez")),
+                ("motivacional_campo", ("por do sol campo", "ja venceu dias")),
+                ("motivacional_floresta", ("caminho floresta", "proximo passo")),
+                ("motivacional_cidade", ("amanhecer cidade", "disciplina vence")),
+                ("motivacional_final", ("nao desista agora", "levante a cabeca")),
+                ("motivacional_inicio", ("amanhecer montanhas", "pensou em desistir")),
+            ],
+            "propaganda": [
+                ("propaganda_palco", ("voce ja passou por isso",)),
+                ("propaganda_produto", ("foi feito para voce",)),
+                ("propaganda_beneficios", ("beneficios sao claros",)),
+                ("propaganda_clientes", ("quem ja usa, recomenda",)),
+                ("propaganda_oferta", ("condicao especial", "tempo limitado")),
+                ("propaganda_final", ("nao deixa para depois",)),
+            ],
+            "tutorial": [
+                ("tutorial_materiais", ("anota o que voce vai precisar",)),
+                ("tutorial_passo1", ("passo numero um",)),
+                ("tutorial_passo2", ("passo dois",)),
+                ("tutorial_passo3", ("passo tres", "mao na massa")),
+                ("tutorial_dica", ("dica importante",)),
+                ("tutorial_final", ("agora voce ja sabe",)),
+                ("tutorial_mesa", ("passo a passo completo", "mesa trabalho")),
+            ],
+            "comedia": [
+                ("comedia_rua", ("imagina a cena", "caos comecou")),
+                ("comedia_constrangimento", ("fingir que estava tudo bem", "sorriso amarelo")),
+                ("comedia_bagunca", ("situacao so piorou", "apagar fogo com gasolina")),
+                ("comedia_surpresa", ("apareceu justamente aquela pessoa",)),
+                ("comedia_final", ("melhor historia para contar", "maiores micos")),
+            ],
+            "explicacao": [
+                ("explicacao_quadro", ("voce sabe o que e",)),
+                ("explicacao_ideia", ("ideia basica",)),
+                ("explicacao_exemplo", ("exemplo do dia a dia",)),
+                ("explicacao_detalhes", ("quebra-cabeca", "entender os detalhes")),
+                ("explicacao_resumo", ("resumindo",)),
+            ],
+            "receita": [
+                ("receita_ingredientes", ("separar os ingredientes", "poucos ingredientes")),
+                ("receita_preparo", ("prepara tudo antes de ligar o fogo",)),
+                ("receita_panela", ("agora vem o preparo", "mistura com calma")),
+                ("receita_dica", ("dica de ouro", "descanso de poucos minutos")),
+                ("receita_pronto", ("esta pronto", "bom apetite")),
+                ("receita_cozinha", ("vou te ensinar", "cozinha panela")),
+            ],
+            "noticia": [
+                ("noticia_estudio", ("atencao, porque", "microfone")),
+                ("noticia_rua", ("o que aconteceu foi o seguinte",)),
+                ("noticia_contexto", ("voltar um pouco no tempo", "contexto mostra")),
+                ("noticia_repercussao", ("repercussao foi imediata", "opinioes estao bem divididas")),
+                ("noticia_final", ("proximos passos", "fica ligado")),
+            ],
+            "gameplay": [
+                ("gameplay_setup", ("salve, galera", "momento mais insano")),
+                ("gameplay_partida", ("tudo comecou normal", "partida virou")),
+                ("gameplay_replay", ("ver o replay", "foi tao absurdo")),
+                ("gameplay_estrategia", ("analisando com calma", "leitura de jogo")),
+                ("gameplay_final", ("dica final para voce que joga",)),
+            ],
+        }
+        for chave, frases in por_tipo.get(self.tipo, []):
+            if _tem(tudo, *frases):
+                return chave
+        if self.tipo == "geral":
+            for chave, frases in por_tipo["historia"]:
+                if _tem(tudo, *frases):
+                    return chave
+        return "generica"
+
+    # ------------------------------------------------------------------
+    # Fundo em camadas (pré-renderizado; só o recorte se move = parallax)
+    # ------------------------------------------------------------------
+    def _fazer_ceu(self):
+        if self.dentro_peixe:
+            # Dentro do peixe: barriga escura azul-esverdeada, sem céu.
+            t = np.linspace(0, 1, self.h, dtype=np.float32)[:, None, None]
+            topo = np.array((10, 42, 54), dtype=np.float32)[None, None, :]
+            base = np.array((16, 74, 88), dtype=np.float32)[None, None, :]
+            grad = (topo + (base - topo) * t).astype(np.uint8)
+            img = Image.fromarray(np.repeat(grad, self.w, axis=1), "RGB")
+            d = ImageDraw.Draw(img, "RGBA")
+            # Costelas curvas da barriga do peixe.
+            for i in range(6):
+                cx = self.w * (0.08 + i * 0.17)
+                d.arc([cx - self.w * 0.30, -self.h * 0.25,
+                       cx + self.w * 0.30, self.h * 1.05],
+                      300, 60, fill=(30, 96, 112, 255),
+                      width=max(4, self.w // 60))
+            # Brilho suave no centro (luz fraca entrando).
+            d.ellipse([self.w * 0.22, self.h * 0.18,
+                       self.w * 0.78, self.h * 0.72],
+                      fill=(18, 82, 98, 255))
+            return img
+        t = np.linspace(0, 1, self.h, dtype=np.float32)[:, None, None]
+        topo = np.array(self.cor_topo, dtype=np.float32)[None, None, :]
+        base = np.array(self.cor_base, dtype=np.float32)[None, None, :]
+        grad = (topo + (base - topo) * t).astype(np.uint8)
+        grad = np.repeat(grad, self.w, axis=1)
+        img = Image.fromarray(grad, "RGB")
+        d = ImageDraw.Draw(img, "RGBA")
+        # Sol só em cena externa de dia sem chuva; lua só à noite.
+        # Nada de sol brilhando no meio da tempestade.
+        cx, cy = int(self.w * 0.805), int(self.h * 0.175)
+        r = max(10, int(min(self.w, self.h) * 0.052))
+        if self.noite and self.exterior and not self.interior:
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(235, 232, 215))
+            d.ellipse([cx - r * 0.35, cy - r * 0.65, cx + r * 0.95, cy + r * 0.75],
+                      fill=self.cor_topo + (255,))
+        elif self.exterior and not self.interior and not self.tem_chuva:
+            for passo in range(7, 0, -1):
+                raio = 1.0 + passo * 0.11
+                mistura = 0.40 * (1.0 - passo / 8.0) ** 1.6
+                d.ellipse([cx - r * raio, cy - r * raio,
+                           cx + r * raio, cy + r * raio],
+                          fill=_misturar(self.cor_base, self.cor_sol, mistura)
+                          + (255,))
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=self.cor_sol)
+        if self.chave_cena in {"propaganda_palco", "propaganda_final"}:
+            # Raios de palco atrás do apresentador.
+            for i in range(7):
+                ang = math.radians(200 + i * 23)
+                x2 = self.w // 2 + int(math.cos(ang) * self.w * 0.9)
+                y2 = int(self.h * 0.62) + int(math.sin(ang) * self.h * 0.9)
+                d.line([self.w // 2, int(self.h * 0.62), x2, y2],
+                       fill=_misturar(self.cor_base, (255, 220, 120), 0.35) + (255,), width=max(8, self.w // 36))
+        return img
+
+    def _fazer_camada_longe(self):
+        """Cidade antiga/moderna, pirâmides, dunas ou montanhas ao fundo."""
+        largura = int(self.w * 1.45)
+        img = Image.new("RGBA", (largura, self.h), (0, 0, 0, 0))
+        if self.dentro_peixe or self.interior or not self.exterior:
+            return img
+        d = ImageDraw.Draw(img)
+        rnd = random.Random(50 + self.seed)
+        base = self.horizonte + int(self.h * 0.03)
+        if self.cidade:
+            base = int(self.h * 0.735)
+        elif self.cidade_antiga:
+            base = int(self.h * 0.765)
+        cor = _misturar(self.cor_mont, self.cor_base, 0.42)
+        if self.cidade_antiga:
+            # Nínive/Babilônia/Egito antigo: pedra e tijolo de barro, cúpulas
+            # e torres — nada de prédio moderno com janela acesa.
+            x = -12
+            while x < largura:
+                bw = rnd.randint(int(self.w * 0.16), int(self.w * 0.27))
+                bh = rnd.randint(int(self.h * 0.24), int(self.h * 0.44))
+                tom = rnd.choice([(202, 172, 126), (214, 186, 142),
+                                  (192, 160, 116), (224, 198, 156)])
+                tom = _misturar(tom, self.cor_base, 0.30)
+                if self.noite:
+                    tom = _escurecer(tom, 0.62)
+                d.rectangle([x, base - bh, x + bw, base], fill=tom + (255,))
+                # Longe não tem textura: só massa e atmosfera.
+                if rnd.random() < 0.42:
+                    d.pieslice([x + bw * 0.12, base - bh - bw * 0.42,
+                                x + bw * 0.88, base - bh + bw * 0.20],
+                               180, 360, fill=_escurecer(tom, 0.82) + (255,))
+                else:
+                    d.rectangle([x - 3, base - bh - 7, x + bw + 3, base - bh],
+                                fill=_escurecer(tom, 0.78) + (255,))
+                for wy in range(base - bh + 30, base - 24, 52):
+                    for wx in range(x + 18, x + bw - 18, 44):
+                        if rnd.random() < 0.38:
+                            d.rectangle([wx, wy, wx + 9, wy + 15],
+                                        fill=(74, 54, 38, 255))
+                x += bw + rnd.randint(10, 30)
+            # Muralha baixa na frente da cidade.
+            d.rectangle([0, base - int(self.h * 0.045), largura, base],
+                        fill=(160, 126, 84, 255))
+            for x in range(0, largura, 34):
+                d.rectangle([x, base - int(self.h * 0.062), x + 18,
+                             base - int(self.h * 0.045)],
+                            fill=(160, 126, 84, 255))
+        elif self.cidade:
+            x = -10
+            while x < largura:
+                bw = rnd.randint(int(self.w * 0.15), int(self.w * 0.26))
+                bh = rnd.randint(int(self.h * 0.30), int(self.h * 0.54))
+                tom = _misturar(cor, self.cor_base,
+                                rnd.uniform(0.18, 0.42))
+                d.rectangle([x, base - bh, x + bw, base], fill=tom + (255,))
+                if rnd.random() < 0.45:
+                    d.rectangle([x + bw * 0.38, base - bh - self.h * 0.025,
+                                 x + bw * 0.62, base - bh],
+                                fill=tom + (255,))
+                if self.noite:
+                    for wy in range(base - bh + 24, base - 20, 42):
+                        for wx in range(x + 16, x + bw - 16, 34):
+                            if rnd.random() < 0.28:
+                                d.rectangle([wx, wy, wx + 7, wy + 10],
+                                            fill=(255, 220, 140, 255))
+                x += bw + rnd.randint(8, 26)
+        elif self.deserto and self.egito:
+            # Pirâmides só no Egito (Jacó no deserto não tem pirâmide).
+            for cx, larg, alt in ((0.30, 0.46, 0.34), (0.72, 0.36, 0.26),
+                                  (1.08, 0.42, 0.30)):
+                x = int(largura * cx)
+                d.polygon([(x - largura * larg / 2, base),
+                           (x, base - self.h * alt),
+                           (x + largura * larg / 2, base)],
+                          fill=(196, 156, 94, 255))
+                d.polygon([(x, base - self.h * alt),
+                           (x + largura * larg / 2, base), (x, base)],
+                          fill=(172, 132, 78, 255))
+        elif self.tem_agua or self.barco or self.mar_aberto or self.praia:
+            # Ilhas baixas no horizonte, lavadas pela atmosfera.
+            for cx, larg, alt in ((0.16, 0.55, 0.055), (0.58, 0.70, 0.075),
+                                  (1.05, 0.50, 0.05)):
+                x = int(largura * cx)
+                tom = _misturar(self.cor_mont, self.cor_base, 0.45)
+                if self.noite or self.tempestade:
+                    tom = _escurecer(tom, 0.55)
+                d.pieslice([x - largura * larg / 2, base - self.h * alt,
+                            x + largura * larg / 2, base + self.h * alt],
+                           180, 360, fill=tom + (255,))
+        elif self.deserto:
+            for cx, larg, alt in ((0.20, 0.62, 0.16), (0.62, 0.72, 0.20),
+                                  (1.08, 0.66, 0.15)):
+                x = int(largura * cx)
+                d.pieslice([x - largura * larg / 2, base - self.h * alt,
+                            x + largura * larg / 2, base + self.h * alt],
+                           180, 360, fill=(222, 190, 138, 255))
+        else:
+            # Duas cordilheiras: a de trás lavada pela atmosfera, a da
+            # frente mais escura e baixa. Nada de um bloco azul único.
+            for recuo, mistura, topo_min, topo_max in (
+                    (0.0, 0.38, 0.40, 0.56), (0.055, 0.05, 0.50, 0.62)):
+                pontos = [(-20, base)]
+                x = -20
+                while x < largura + 20:
+                    x += rnd.randint(int(self.w * 0.22), int(self.w * 0.38))
+                    pontos.append((x, rnd.randint(
+                        int(self.h * topo_min), int(self.h * topo_max))))
+                pontos.append((largura + 20, base))
+                tom = _misturar(self.cor_mont, self.cor_base, mistura)
+                if self.noite or self.tempestade:
+                    tom = _escurecer(tom, 0.62)
+                d.polygon([(px, py + self.h * recuo) for px, py in pontos],
+                          fill=tom + (255,))
+                # Face de sombra de cada pico (luz vem da direita).
+                for px, py in pontos[1:-1]:
+                    d.polygon([(px, py + self.h * recuo),
+                               (px + self.w * 0.13, base),
+                               (px + self.w * 0.02, base)],
+                              fill=_escurecer(tom, 0.80) + (255,))
+            if self.tem_neve:
+                pico = min(pontos[1:-1], key=lambda p: p[1])
+                d.polygon([(pico[0] - 22, pico[1] + 20), pico,
+                           (pico[0] + 22, pico[1] + 20)],
+                          fill=(240, 244, 248, 255))
+        return img
+
+    def _fazer_camada_perto(self):
+        """Colinas/árvores/casa próximas (parallax mais rápido)."""
+        largura = int(self.w * 1.6)
+        img = Image.new("RGBA", (largura, self.h), (0, 0, 0, 0))
+        if (self.dentro_peixe or self.interior or not self.exterior
+                or self.tem_agua or self.praia or self.cidade
+                or self.cidade_antiga or self.mar_aberto or self.arca
+                or self.chave_cena in {"davi_medo", "davi_acampamento",
+                                       "davi_golias", "davi_confronto",
+                                       "davi_vitoria", "davi_riacho"}):
+            return img
+        d = ImageDraw.Draw(img)
+        rnd = random.Random(90 + self.seed)
+        base = self.horizonte + int(self.h * 0.10)
+        cor = _escurecer(self.cor_chao, 0.82)
+        pontos = [(-20, self.h)]
+        for i in range(49):
+            x = -20 + (largura + 40) * i / 48
+            y = base - (0.5 + 0.5 * math.sin(i * 0.62 + self.seed)) \
+                * self.h * 0.042
+            pontos.append((x, y))
+        pontos.append((largura + 20, self.h))
+        d.polygon(pontos, fill=cor + (255,))
+        if self.chave_cena in {"terror_rua", "terror_casa", "terror_final"}:
+            # Casa maior que o personagem, com porta e janela em escala.
+            x0, y0 = int(largura * 0.50), base + int(self.h * 0.045)
+            bw, bh = int(self.w * 0.46), int(self.h * 0.30)
+            d.rectangle([x0, y0 - bh, x0 + bw, y0], fill=(16, 13, 24, 255))
+            d.polygon([(x0 - 16, y0 - bh), (x0 + bw // 2, y0 - bh - int(self.h * 0.14)),
+                       (x0 + bw + 16, y0 - bh)], fill=(10, 8, 16, 255))
+            d.rectangle([x0 + bw // 2 - 20, y0 - int(self.h * 0.17),
+                         x0 + bw // 2 + 20, y0], fill=(34, 27, 40, 255))
+            self._janela_casa = (x0 + 24, y0 - bh + 26, x0 + 66, y0 - bh + 78)
+        else:
+            self._janela_casa = None
+        qtd = 6 if (self.campo or "arvores" in self.elementos
+                     or self.chave_cena in {"motivacional_trilha",
+                                            "motivacional_floresta",
+                                            "historia_caminho"}) else 0
+        if self.deserto:
+            qtd = 0
+        for _ in range(qtd):
+            x = rnd.randint(0, largura)
+            y0 = base + rnd.randint(-4, int(self.h * 0.03))
+            alt = rnd.randint(int(self.h * 0.15), int(self.h * 0.24))
+            # Sombra de contato + tronco afunilado + copa em 3 massas.
+            d.ellipse([x - alt * 0.34, y0 - 5, x + alt * 0.34, y0 + 5],
+                      fill=(0, 0, 0, 42))
+            d.polygon([(x - 7, y0), (x - 3, y0 - alt * 0.48),
+                       (x + 3, y0 - alt * 0.48), (x + 7, y0)],
+                      fill=(96, 68, 46, 255))
+            copa = (76, 134, 82) if not self.noite else (32, 62, 56)
+            for dx, dy, r in ((-0.27, 0.60, 0.27), (0.25, 0.64, 0.30),
+                              (-0.05, 0.84, 0.34), (0.16, 0.90, 0.24)):
+                cx, cy, rr = x + alt * dx, y0 - alt * dy, alt * r
+                d.ellipse([cx - rr, cy - rr * 0.82, cx + rr, cy + rr * 0.82],
+                          fill=copa + (255,))
+            cx, cy, rr = x - alt * 0.08, y0 - alt * 0.80, alt * 0.18
+            d.ellipse([cx - rr, cy - rr * 0.7, cx + rr, cy + rr * 0.7],
+                      fill=_clarear(copa, 1.10) + (255,))
+        return img
+
+    def _desenhar_ceu_movel(self, d, t):
+        if self.dentro_peixe or self.interior or not self.exterior:
+            return
+        if self.noite:
+            for x, y, fase in self._estrelas:
+                brilho = 150 + int(100 * (0.5 + 0.5 * math.sin(t * 2.2 + fase)))
+                r = 1.6 if math.sin(t * 3 + fase) > 0.4 else 1.0
+                px, py = x * self.w, y * self.h
+                d.ellipse([px - r, py - r, px + r, py + r],
+                          fill=(brilho, brilho, 220, 255))
+        cor_nuvem = (235, 240, 248, 255) if not self.noite else (70, 76, 100, 255)
+        if self.tem_chuva:
+            cor_nuvem = (88, 94, 112, 255)
+        for x0, y0, tam, vel in self._nuvens:
+            x = ((x0 + t * vel) % 1.45 - 0.22) * self.w
+            y = y0 * self.h + math.sin(t * 0.7 + x0 * 9) * 3
+            rx, ry = tam * self.w, tam * self.w * 0.34
+            # Sombra suave embaixo: a nuvem ganha volume sem contorno.
+            sombra = _misturar(cor_nuvem[:3], self.cor_topo, 0.28) + (255,)
+            d.ellipse([x - rx * 0.72, y - ry * 0.05,
+                       x + rx * 0.72, y + ry * 0.72], fill=sombra)
+            for dx, dy, s in ((-rx * 0.45, 0, 0.78), (0, -ry * 0.45, 1.0),
+                              (rx * 0.45, 0, 0.8)):
+                d.ellipse([x + dx - rx * s / 2, y + dy - ry * s / 2,
+                           x + dx + rx * s / 2, y + dy + ry * s / 2],
+                          fill=cor_nuvem)
+        if not self.noite and not self.tem_chuva and self.tipo != "terror":
+            for x0, y0, vel, fase in self._passaros:
+                x = ((x0 + t * vel) % 1.3 - 0.15) * self.w
+                y = y0 * self.h + math.sin(t * 1.6 + fase) * 7
+                s = max(6, self.w * 0.022)
+                flap = math.sin(t * 9 + fase) * s * 0.55
+                d.line([x - s, y + flap, x, y], fill=(38, 40, 52, 255), width=2)
+                d.line([x, y, x + s, y + flap], fill=(38, 40, 52, 255), width=2)
+
+    def _detalhes_chao(self, d, y_top, y_bot, cor, tipo="pedra",
+                       fileiras=5, densidade=0.65):
+        """Detalhe do chão em fileiras: perto da câmera é maior e anda
+        mais rápido (scroll_scale crescente) — é isso que dá a sensação
+        de chão de verdade passando sob os pés, não esteira."""
+        for fileira in range(fileiras):
+            f = fileira / max(1, fileiras - 1)
+            y = y_top + (y_bot - y_top) * f
+            fator = 0.80 + 0.52 * f
+            slot = self.w * (0.15 - 0.025 * f)
+            for i, x in self._slots_mundo(slot, fator):
+                hsh = self._hash_mundo(i, 40 + fileira)
+                if hsh > densidade:
+                    continue
+                xx = x + slot * (0.15 + 0.7 * self._hash_mundo(i, 60 + fileira))
+                s = (2.5 + 7.5 * f) * (0.7 + 0.6 * hsh) * self._escala_render
+                if tipo == "tufo":
+                    for dx in (-0.7, 0.0, 0.7):
+                        balanco = math.sin(xx * 0.05 + dx * 3) * s * 0.35
+                        d.line([xx + dx * s, y, xx + dx * s + balanco,
+                                y - s * 1.7], fill=cor + (255,),
+                               width=max(2, int(s * 0.32)))
+                elif tipo == "flor":
+                    d.ellipse([xx - s * 0.55, y - s * 0.55,
+                               xx + s * 0.55, y + s * 0.55],
+                              fill=cor + (255,))
+                    d.ellipse([xx - s * 0.22, y - s * 0.22,
+                               xx + s * 0.22, y + s * 0.22],
+                              fill=(255, 226, 92, 255))
+                elif tipo == "risco":
+                    d.line([xx, y, xx + s * 2.6, y - s * 0.35],
+                           fill=cor + (255,), width=max(2, int(s * 0.3)))
+                else:  # pedra / concha / seixo
+                    d.ellipse([xx - s, y - s * 0.42, xx + s, y + s * 0.42],
+                              fill=cor + (255,))
+
+    def _desenhar_chao(self, d, t, desloc):
+        y0 = self.horizonte
+        chave = self.chave_cena
+        if self.dentro_peixe:
+            # Poça de água azul no fundo da barriga do peixe + bolhas.
+            y_agua = int(self.h * 0.86)
+            d.rectangle([0, y_agua, self.w, self.h], fill=(12, 62, 96, 255))
+            for fileira in range(3):
+                y = y_agua + 8 + fileira * 16
+                desl = (t * 18 + fileira * 41) % 92
+                for x in range(-92, self.w + 92, 92):
+                    d.arc([x + desl, y, x + desl + 52, y + 12], 195, 345,
+                          fill=(110, 180, 210, 255), width=2)
+            for i in range(14):
+                bx = self.w * (0.08 + 0.84 * self._hash_mundo(i, 71))
+                by = self.h * (0.84 - ((t * 0.045
+                                         + self._hash_mundo(i, 72)) % 0.62))
+                r = 3 + 6 * self._hash_mundo(i, 73)
+                d.ellipse([bx - r, by - r, bx + r, by + r],
+                          outline=(170, 220, 240, 255), width=2)
+            return
+        if self.interior:
+            # Interior com profundidade: parede lateral em perspectiva,
+            # rodapé, piso com tábuas convergindo e tapete trapezoidal.
+            parede_lateral = _escurecer(self.cor_base, 0.88)
+            d.polygon([(0, 0), (self.w * 0.13, self.h * 0.10),
+                       (self.w * 0.13, y0), (0, self.h)],
+                      fill=parede_lateral + (255,))
+            d.polygon([(self.w, 0), (self.w * 0.87, self.h * 0.10),
+                       (self.w * 0.87, y0), (self.w, self.h)],
+                      fill=_escurecer(self.cor_base, 0.93) + (255,))
+            d.rectangle([0, y0 - self.h * 0.018, self.w, y0],
+                        fill=_escurecer(self.cor_base, 0.62) + (255,))
+            d.rectangle([0, y0, self.w, self.h], fill=self.cor_chao + (255,))
+            # Tábuas convergindo para o ponto de fuga no centro do fundo.
+            for i in range(-6, 7):
+                x_topo = self.w * (0.5 + i * 0.075)
+                x_base = self.w * (0.5 + i * 0.17)
+                d.line([x_topo, y0, x_base, self.h],
+                       fill=_escurecer(self.cor_chao, 0.88) + (255,), width=2)
+            for i in range(1, 6):
+                f = i / 6
+                y = y0 + (self.h - y0) * f * f
+                d.line([0, y, self.w, y],
+                       fill=_escurecer(self.cor_chao, 0.90) + (255,), width=1)
+            # Luz suave no piso, vinda do fundo da sala (antes do tapete).
+            d.ellipse([self.w * 0.28, y0 + self.h * 0.03,
+                       self.w * 0.72, self.h * 0.94],
+                      fill=_misturar(self.cor_chao, (255, 244, 210), 0.10)
+                      + (255,))
+            if self.tipo in ("tutorial", "explicacao", "receita",
+                             "propaganda", "gameplay"):
+                tapete = _misturar(self.cor_chao, (196, 84, 84), 0.45)
+                d.polygon([(self.w * 0.30, self.h * 0.845),
+                           (self.w * 0.72, self.h * 0.845),
+                           (self.w * 0.84, self.h * 0.985),
+                           (self.w * 0.18, self.h * 0.985)],
+                          fill=tapete + (255,))
+                d.polygon([(self.w * 0.335, self.h * 0.862),
+                           (self.w * 0.685, self.h * 0.862),
+                           (self.w * 0.775, self.h * 0.962),
+                           (self.w * 0.225, self.h * 0.962)],
+                          outline=_escurecer(tapete, 0.72) + (255,), width=3)
+            return
+        if self.mar_aberto:
+            # Caminho seco no meio; as paredes de água entram no cenário.
+            # Pedras do caminho deslizam: o povo atravessa o mar andando.
+            d.rectangle([0, y0, self.w, self.h], fill=self.cor_agua + (255,))
+            caminho = [(self.w * 0.34, y0), (self.w * 0.66, y0),
+                       (self.w * 0.86, self.h), (self.w * 0.14, self.h)]
+            d.polygon(caminho, fill=(196, 164, 112, 255))
+            self._detalhes_chao(d, y0 + self.h * 0.05, self.h * 0.97,
+                                (168, 138, 90), "pedra", fileiras=5,
+                                densidade=0.8)
+            for lado in (-1, 1):
+                for i in range(6):
+                    f = i / 5
+                    y = y0 + (self.h - y0) * f
+                    x = self.w * (0.5 + lado * (0.16 + 0.20 * f))
+                    desl = (t * 30 + i * 47) % 70
+                    d.arc([x - 26 + desl * 0.2, y - 6, x + 26 + desl * 0.2,
+                           y + 8], 200, 340, fill=(225, 244, 252, 255),
+                          width=3)
+            return
+        if self.tem_agua:
+            # Mar/rio AZUL em degradê (vermelho só na praga do Nilo), com
+            # fileiras de onda: as da frente são maiores e mais rápidas.
+            faixas = 14
+            for i in range(faixas):
+                cor = _misturar(self.cor_agua_clara, self.cor_agua,
+                                i / (faixas - 1))
+                ya = y0 + (self.h - y0) * i / faixas
+                yb = y0 + (self.h - y0) * (i + 1) / faixas + 1
+                d.rectangle([0, ya, self.w, yb], fill=cor + (255,))
+            for fileira in range(6):
+                f = fileira / 5
+                y = y0 + self.h * 0.018 + f * (self.h - y0 - self.h * 0.05)
+                larg_onda = self.w * (0.09 + 0.10 * f)
+                alt_onda = (10 + 16 * f) * (1.5 if self.tempestade else 1.0)
+                slot = larg_onda * 2.1
+                desl = (t * (16 + 30 * f) + desloc * (0.45 + 0.55 * f)
+                        + fileira * 37) % slot
+                x = -slot + desl
+                while x < self.w + slot:
+                    d.arc([x, y, x + larg_onda, y + alt_onda], 200, 340,
+                          fill=(168, 212, 240, 210),
+                          width=max(2, int(2 + 3 * f)))
+                    x += slot
+            if not self.tem_chuva and not self.noite and chave != "moises_pragas":
+                cx = self.w * 0.78
+                for i in range(7):
+                    y = y0 + 12 + i * max(11, (self.h - y0) // 9)
+                    larg = 10 + i * 5 + math.sin(t * 3 + i * 1.7) * 5
+                    d.line([cx - larg, y, cx + larg, y],
+                           fill=_misturar(self.cor_agua_clara,
+                                          (255, 240, 190), 0.45) + (255,),
+                           width=2)
+            return
+        if self.praia:
+            # Faixa de mar azul no horizonte + areia com conchas na frente.
+            y_mar = int(self.h * 0.76)
+            d.rectangle([0, y0, self.w, y_mar], fill=self.cor_agua_clara + (255,))
+            for fileira in range(3):
+                y = y0 + 10 + fileira * max(10, (y_mar - y0) // 3)
+                desl = (t * (18 + fileira * 10) + desloc * 0.5) % 110
+                for x in range(-110, self.w + 110, 110):
+                    d.arc([x + desl, y, x + desl + 54, y + 13], 200, 340,
+                          fill=(200, 232, 250, 255), width=2)
+            d.rectangle([0, y_mar, self.w, self.h], fill=self.cor_chao + (255,))
+            espuma = math.sin(t * 1.8) * self.h * 0.006
+            d.line([0, y_mar + espuma, self.w, y_mar + espuma],
+                   fill=(250, 246, 230, 255), width=4)
+            self._detalhes_chao(d, y_mar + self.h * 0.05, self.h * 0.97,
+                                _escurecer(self.cor_chao, 0.82), "pedra",
+                                fileiras=4, densidade=0.35)
+            return
+        if self.cidade or chave.startswith("contador_"):
+            # Rua de verdade em 2.5D: calçada com juntas em perspectiva,
+            # meio-fio listrado, asfalto com faixa e faixa de pedestres
+            # passando — tudo deslizando na velocidade do passo.
+            base_predio = self.h * 0.735
+            meio_fio = self.h * 0.868
+            calcada = (198, 194, 184)
+            if self.noite or self.tempestade:
+                calcada = _escurecer(calcada, 0.62)
+            asfalto = (74, 82, 96)
+            if self.noite or self.tempestade:
+                asfalto = _escurecer(asfalto, 0.8)
+            d.rectangle([0, y0, self.w, base_predio],
+                        fill=_escurecer(calcada, 0.86) + (255,))
+            d.rectangle([0, base_predio, self.w, meio_fio],
+                        fill=calcada + (255,))
+            # Juntas da calçada: o topo desliza mais devagar que a base,
+            # então as linhas inclinam como num piso em perspectiva.
+            slot = self.w * 0.24
+            i0 = math.floor(desloc * 1.06 / slot) - 2
+            i1 = math.floor((desloc * 0.94 + self.w) / slot) + 2
+            for i in range(i0, i1 + 1):
+                x_topo = i * slot - desloc * 0.94
+                x_base = i * slot - desloc * 1.06
+                d.line([x_topo, base_predio, x_base, meio_fio],
+                       fill=_escurecer(calcada, 0.90) + (255,), width=2)
+            for f in (0.34, 0.68):
+                y = base_predio + (meio_fio - base_predio) * f
+                d.line([0, y, self.w, y],
+                       fill=_escurecer(calcada, 0.89) + (255,), width=2)
+            # Meio-fio com blocos alternados passando.
+            alt_fio = self.h * 0.016
+            for i, x in self._slots_mundo(self.w * 0.13, 1.08):
+                cor = (226, 222, 210) if i % 2 == 0 else (104, 110, 122)
+                if self.noite or self.tempestade:
+                    cor = _escurecer(cor, 0.75)
+                d.rectangle([x, meio_fio, x + self.w * 0.13,
+                             meio_fio + alt_fio], fill=cor + (255,))
+            # Asfalto em primeiro plano, faixa tracejada rápida.
+            d.rectangle([0, meio_fio + alt_fio, self.w, self.h],
+                        fill=asfalto + (255,))
+            for i, x in self._slots_mundo(self.w * 0.30, 1.20):
+                y = self.h * 0.942
+                d.rounded_rectangle([x, y, x + self.w * 0.15,
+                                     y + self.h * 0.011], radius=3,
+                                    fill=(246, 220, 130, 235))
+            # Faixa de pedestres atravessando a rua de tempos em tempos.
+            for i, x in self._slots_mundo(self.w * 4.4, 1.12):
+                if self._hash_mundo(i, 88) < 0.55:
+                    continue
+                for s in range(5):
+                    sx = x + s * self.w * 0.075
+                    d.polygon([(sx, meio_fio + alt_fio),
+                               (sx + self.w * 0.042, meio_fio + alt_fio),
+                               (sx + self.w * 0.020, self.h),
+                               (sx - self.w * 0.026, self.h)],
+                              fill=(238, 238, 232, 225))
+            # Bueiro/tampa ocasional no asfalto.
+            for i, x in self._slots_mundo(self.w * 2.8, 1.16):
+                if self._hash_mundo(i, 89) < 0.62:
+                    continue
+                y = self.h * 0.925
+                d.ellipse([x, y, x + self.w * 0.09, y + self.h * 0.020],
+                          fill=_escurecer(asfalto, 0.72) + (255,),
+                          outline=_escurecer(asfalto, 0.5) + (255,), width=2)
+            return
+        if self.cidade_antiga:
+            # Praça de pedra da cidade antiga, juntas em perspectiva.
+            d.rectangle([0, y0, self.w, self.h], fill=self.cor_chao + (255,))
+            y0 = int(self.h * 0.765)
+            slot = self.w * 0.26
+            i0 = math.floor(desloc * 1.08 / slot) - 2
+            i1 = math.floor((desloc * 0.90 + self.w) / slot) + 2
+            for i in range(i0, i1 + 1):
+                d.line([i * slot - desloc * 0.90, y0,
+                        i * slot - desloc * 1.08, self.h],
+                       fill=_escurecer(self.cor_chao, 0.86) + (255,), width=2)
+            for i in range(5):
+                f = (i + 0.4) / 5
+                y = y0 + (self.h - y0) * f * f + (self.h - y0) * 0.08 * f
+                d.line([0, y, self.w, y],
+                       fill=_escurecer(self.cor_chao, 0.88) + (255,), width=2)
+            self._detalhes_chao(d, y0 + self.h * 0.06, self.h * 0.97,
+                                _escurecer(self.cor_chao, 0.74), "pedra",
+                                fileiras=4, densidade=0.32)
+            return
+        if self.deserto:
+            # Dunas em camadas deslizando + seixos e tufos secos no chão.
+            d.rectangle([0, y0, self.w, self.h], fill=self.cor_chao + (255,))
+            for camada, fator, esc in ((0, 0.38, 0.97), (1, 0.58, 0.93)):
+                slot = self.w * (0.95 - camada * 0.2)
+                for i, x in self._slots_mundo(slot, fator):
+                    larg = slot * (0.95 + 0.3 * self._hash_mundo(i, 91 + camada))
+                    alt = self.h * (0.10 + 0.05 * self._hash_mundo(i, 93 + camada))
+                    cy = y0 + self.h * (0.02 + camada * 0.055)
+                    d.pieslice([x - larg / 2, cy - alt, x + larg / 2,
+                                cy + alt], 180, 360,
+                               fill=_escurecer(self.cor_chao, esc) + (255,))
+            self._detalhes_chao(d, y0 + self.h * 0.10, self.h * 0.97,
+                                _escurecer(self.cor_chao, 0.72), "pedra",
+                                fileiras=5, densidade=0.38)
+            self._detalhes_chao(d, y0 + self.h * 0.12, self.h * 0.97,
+                                (150, 128, 74), "tufo", fileiras=4,
+                                densidade=0.4)
+            return
+        # Campo / terra firme: faixa de caminho de terra onde o elenco
+        # anda, grama e pedras em fileiras com profundidade.
+        d.rectangle([0, y0, self.w, self.h], fill=self.cor_chao + (255,))
+        d.rectangle([0, y0, self.w, y0 + self.h * 0.045],
+                    fill=_misturar(self.cor_chao, self.cor_base, 0.35)
+                    + (255,))
+        caminho_topo, caminho_base = self.h * 0.798, self.h * 0.902
+        cor_caminho = _misturar(self.cor_chao, (206, 176, 122), 0.62)
+        d.rectangle([0, caminho_topo, self.w, caminho_base],
+                    fill=cor_caminho + (255,))
+        d.line([0, caminho_topo, self.w, caminho_topo],
+               fill=_escurecer(cor_caminho, 0.80) + (255,), width=3)
+        d.line([0, caminho_base, self.w, caminho_base],
+               fill=_escurecer(cor_caminho, 0.84) + (255,), width=3)
+        self._detalhes_chao(d, caminho_topo + self.h * 0.02,
+                            caminho_base - self.h * 0.012,
+                            _escurecer(cor_caminho, 0.78), "pedra",
+                            fileiras=3, densidade=0.45)
+        if self.campo:
+            self._detalhes_chao(d, y0 + self.h * 0.05, caminho_topo,
+                                _escurecer(self.cor_chao, 0.72), "tufo",
+                                fileiras=3, densidade=0.5)
+            self._detalhes_chao(d, caminho_base + self.h * 0.02,
+                                self.h * 0.985,
+                                _escurecer(self.cor_chao, 0.68), "tufo",
+                                fileiras=2, densidade=0.5)
+            self._detalhes_chao(d, y0 + self.h * 0.07, self.h * 0.96,
+                                (250, 214, 92), "flor", fileiras=4,
+                                densidade=0.30)
+        else:
+            self._detalhes_chao(d, y0 + self.h * 0.06, self.h * 0.97,
+                                _escurecer(self.cor_chao, 0.76), "pedra",
+                                fileiras=4, densidade=0.35)
+
+    def _geometria_navio(self, t):
+        """Navio grande: casco/mastro bem maiores que qualquer personagem."""
+        cx = self.w * (0.50 + 0.012 * math.sin(t * 0.45))
+        deck = self.h * (0.755 if self.h >= self.w else 0.74) \
+            + math.sin(t * 1.7) * self.h * 0.008
+        larg = self.w * (0.94 if self.h >= self.w else 0.90)
+        mastro_x = cx + larg * 0.02
+        mastro_topo = deck - self.h * (0.43 if self.h >= self.w else 0.52)
+        inclina = math.sin(t * 1.7) * 0.018
+        return cx, deck, larg, mastro_x, mastro_topo, inclina
+
+    def _desenhar_navio(self, d, t, parte="tras"):
+        cx, deck, larg, mastro_x, topo, inclina = self._geometria_navio(t)
+        def girar(x, y):
+            dx, dy = x - cx, y - deck
+            return (cx + dx * math.cos(inclina) - dy * math.sin(inclina),
+                    deck + dx * math.sin(inclina) + dy * math.cos(inclina))
+        if parte == "frente":
+            # Casco ABAIXO do convés: pés ficam no convés, sem atravessar.
+            profundidade = self.h * 0.115
+            casco = [girar(cx - larg / 2, deck), girar(cx + larg / 2, deck),
+                     girar(cx + larg * 0.40, deck + profundidade),
+                     girar(cx - larg * 0.40, deck + profundidade)]
+            d.polygon(casco, fill=(104, 70, 40, 255))
+            for frac in (0.30, 0.58, 0.84):
+                y = deck + profundidade * frac
+                d.line([girar(cx - larg * (0.50 - 0.10 * frac), y),
+                        girar(cx + larg * (0.50 - 0.10 * frac), y)],
+                       fill=(78, 52, 30, 255), width=2)
+            for f in (-0.38, -0.22, -0.06, 0.10, 0.26, 0.40):
+                d.line([girar(cx + larg * f, deck + 3),
+                        girar(cx + larg * f * 0.88, deck + profundidade - 3)],
+                       fill=(84, 56, 32, 255), width=1)
+            d.line([girar(cx - larg / 2, deck), girar(cx + larg / 2, deck)],
+                   fill=(66, 42, 24, 255), width=max(4, self.w // 80))
+            # Amurada baixa na frente das canelas, com vãos para ver os pés.
+            rail_y = deck - self.h * 0.032
+            d.line([girar(cx - larg * 0.47, rail_y),
+                    girar(cx + larg * 0.47, rail_y)],
+                   fill=(82, 54, 32, 255), width=max(3, self.w // 110))
+            for f in (-0.45, -0.32, -0.19, -0.06, 0.07, 0.20, 0.33, 0.45):
+                d.line([girar(cx + larg * f, deck),
+                        girar(cx + larg * f, rail_y)],
+                       fill=(82, 54, 32, 255), width=max(3, self.w // 130))
+            # Respingos no casco durante a tempestade.
+            if self.tempestade:
+                for i in range(7):
+                    x = cx - larg * 0.42 + i * larg * 0.14
+                    y = deck + self.h * 0.085 + math.sin(t * 5 + i * 1.7) * 5
+                    d.arc([x - 24, y - 12, x + 24, y + 14], 195, 345,
+                          fill=(205, 232, 250, 255), width=3)
+            return cx, deck
+        # Parte de trás: mastro, vela, cordas, convés e objetos do navio.
+        d.line([girar(mastro_x, deck), girar(mastro_x, topo)],
+               fill=(80, 55, 32, 255), width=max(5, self.w // 72))
+        vela_base = deck - self.h * 0.045
+        vela_topo = topo + self.h * 0.045
+        vela_fundo = deck - self.h * 0.20
+        if self.tempestade:
+            # Vela recolhida na tempestade, amarrada na verga larga.
+            d.line([girar(mastro_x - larg * 0.26, vela_topo),
+                    girar(mastro_x + larg * 0.26, vela_topo)],
+                   fill=(80, 55, 32, 255), width=max(4, self.w // 90))
+            d.polygon([girar(mastro_x - larg * 0.24, vela_topo),
+                       girar(mastro_x + larg * 0.24, vela_topo),
+                       girar(mastro_x + larg * 0.21, vela_topo + self.h * 0.075),
+                       girar(mastro_x - larg * 0.21, vela_topo + self.h * 0.075)],
+                      fill=(232, 226, 210, 255))
+            for f in (-0.16, 0, 0.16):
+                d.line([girar(mastro_x + larg * f, vela_topo),
+                        girar(mastro_x + larg * f, vela_topo + self.h * 0.075)],
+            
