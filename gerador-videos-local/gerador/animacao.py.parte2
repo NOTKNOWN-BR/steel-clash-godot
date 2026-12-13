@@ -1,0 +1,1385 @@
+           fill=(196, 186, 166, 255), width=2)
+        else:
+            # Vela quadrada grande, bem acima das cabeças da tripulação.
+            barriga = math.sin(t * 2.3) * self.h * 0.012 + self.h * 0.018
+            vela = [girar(mastro_x - larg * 0.25, vela_topo),
+                    girar(mastro_x + larg * 0.25, vela_topo),
+                    girar(mastro_x + larg * 0.23, (vela_topo + vela_fundo) / 2),
+                    girar(mastro_x + larg * 0.21, vela_fundo),
+                    girar(mastro_x, vela_fundo + barriga),
+                    girar(mastro_x - larg * 0.21, vela_fundo),
+                    girar(mastro_x - larg * 0.23, (vela_topo + vela_fundo) / 2)]
+            d.polygon(vela, fill=(246, 242, 230, 255),
+                      outline=CONTORNO_AMBIENTE + (255,), width=3)
+            d.polygon([girar(mastro_x + larg * 0.08, vela_topo),
+                       girar(mastro_x + larg * 0.25, vela_topo),
+                       girar(mastro_x + larg * 0.21, vela_fundo),
+                       girar(mastro_x + larg * 0.08, vela_fundo)],
+                      fill=(226, 218, 200, 255))
+            for f in (0.25, 0.5, 0.75):
+                y = vela_topo + (vela_fundo - vela_topo) * f
+                d.line([girar(mastro_x - larg * (0.25 - 0.04 * f), y),
+                        girar(mastro_x + larg * (0.25 - 0.04 * f), y)],
+                       fill=(204, 194, 172, 255), width=3)
+            d.line([girar(mastro_x - larg * 0.27, vela_topo),
+                    girar(mastro_x + larg * 0.27, vela_topo)],
+                   fill=(80, 55, 32, 255), width=max(4, self.w // 90))
+            d.line([girar(mastro_x - larg * 0.23, vela_fundo),
+                    girar(mastro_x + larg * 0.23, vela_fundo)],
+                   fill=(80, 55, 32, 255), width=max(3, self.w // 110))
+            # Bandeirinha no topo.
+            onda = math.sin(t * 6.0) * self.h * 0.008
+            d.polygon([girar(mastro_x, topo),
+                       girar(mastro_x + larg * 0.095, topo + self.h * 0.016 + onda),
+                       girar(mastro_x + larg * 0.05, topo + self.h * 0.030 - onda),
+                       girar(mastro_x, topo + self.h * 0.036)],
+                      fill=(196, 64, 54, 255))
+        # Cordas do mastro até proa/popa.
+        for destino in (cx - larg * 0.47, cx + larg * 0.47):
+            d.line([girar(mastro_x, topo + self.h * 0.02),
+                    girar(destino, deck - self.h * 0.025)],
+                   fill=(70, 54, 38, 255), width=2)
+        # Convéis de madeira atrás dos pés.
+        d.polygon([girar(cx - larg * 0.48, deck - self.h * 0.018),
+                   girar(cx + larg * 0.48, deck - self.h * 0.018),
+                   girar(cx + larg * 0.48, deck + 3),
+                   girar(cx - larg * 0.48, deck + 3)],
+                  fill=(150, 106, 62, 255))
+        for f in (-0.36, -0.20, -0.04, 0.12, 0.28, 0.42):
+            d.line([girar(cx + larg * f, deck - self.h * 0.018),
+                    girar(cx + larg * f, deck + 3)],
+                   fill=(116, 80, 46, 255), width=1)
+        # Postes de proa/popa, barris e caixas em escala do navio.
+        for f in (-0.47, 0.47):
+            d.line([girar(cx + larg * f, deck),
+                    girar(cx + larg * f, deck - self.h * 0.075)],
+                   fill=(80, 55, 32, 255), width=max(4, self.w // 90))
+        for f, cor in ((-0.40, (128, 88, 50)), (0.40, (112, 76, 44))):
+            bx, by = girar(cx + larg * f, deck)
+            bw, bh = larg * 0.055, self.h * 0.062
+            d.rounded_rectangle([bx - bw, by - bh, bx + bw, by],
+                                radius=7, fill=cor + (255,),
+                                outline=(74, 50, 30, 255), width=2)
+            d.line([bx - bw, by - bh * 0.55, bx + bw, by - bh * 0.55],
+                   fill=(74, 50, 30, 255), width=2)
+        # Leme/roda do timão onde o marinheiro segura.
+        leme_x, leme_y = girar(cx + larg * 0.255, deck - self.h * 0.085)
+        r = self.h * 0.045
+        d.ellipse([leme_x - r, leme_y - r, leme_x + r, leme_y + r],
+                  outline=(92, 62, 36, 255), width=max(4, self.w // 100))
+        for ang in range(0, 360, 45):
+            rad = math.radians(ang + t * (18 if self.tempestade else 5))
+            d.line([(leme_x - math.cos(rad) * r * 1.18,
+                     leme_y - math.sin(rad) * r * 1.18),
+                    (leme_x + math.cos(rad) * r * 1.18,
+                     leme_y + math.sin(rad) * r * 1.18)],
+                   fill=(92, 62, 36, 255), width=3)
+        d.line([girar(cx + larg * 0.255, deck), (leme_x, leme_y)],
+               fill=(80, 55, 32, 255), width=max(4, self.w // 100))
+        return cx, deck
+
+    def _desenhar_arca(self, d, t, modo="construcao"):
+        """Arca enorme de madeira texturizada, maior que todos os personagens."""
+        if modo == "fundo":
+            cx, base, larg, alt = self.w * 0.50, self.h * 0.78, self.w * 0.82, self.h * 0.34
+        elif modo == "diluvio":
+            cx = self.w * (0.50 + 0.010 * math.sin(t * 0.5))
+            base = self.h * 0.79 + math.sin(t * 1.4) * self.h * 0.008
+            larg, alt = self.w * 0.96, self.h * 0.46
+        elif modo == "pomba":
+            cx, base, larg, alt = self.w * 0.48, self.h * 0.80, self.w * 0.90, self.h * 0.42
+        else:
+            cx, base, larg, alt = self.w * 0.54, self.h * 0.855, self.w * 0.94, self.h * 0.47
+        topo = base - alt
+        casco = [(cx - larg / 2, base - alt * 0.18),
+                 (cx + larg / 2, base - alt * 0.18),
+                 (cx + larg * 0.42, base), (cx - larg * 0.42, base)]
+        d.polygon(casco, fill=(116, 80, 46, 255))
+        corpo = [(cx - larg * 0.46, topo + alt * 0.22),
+                 (cx + larg * 0.46, topo + alt * 0.22),
+                 (cx + larg * 0.46, base - alt * 0.16),
+                 (cx - larg * 0.46, base - alt * 0.16)]
+        d.polygon(corpo, fill=(158, 114, 68, 255))
+        d.polygon([(cx + larg * 0.28, topo + alt * 0.22),
+                   (cx + larg * 0.46, topo + alt * 0.22),
+                   (cx + larg * 0.46, base - alt * 0.16),
+                   (cx + larg * 0.28, base - alt * 0.16)],
+                  fill=(138, 98, 58, 255))
+        # Tábuas horizontais e verticais: madeira texturizada.
+        for i in range(7):
+            y = topo + alt * (0.27 + i * 0.085)
+            d.line([cx - larg * 0.46, y, cx + larg * 0.46, y],
+                   fill=(116, 80, 46, 255), width=2)
+        for f in (-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36):
+            d.line([cx + larg * f, topo + alt * 0.22,
+                    cx + larg * f, base - alt * 0.16],
+                   fill=(128, 90, 52, 255), width=1)
+        # Telhado inclinado.
+        d.polygon([(cx - larg * 0.50, topo + alt * 0.24),
+                   (cx - larg * 0.34, topo), (cx + larg * 0.34, topo),
+                   (cx + larg * 0.50, topo + alt * 0.24)],
+                  fill=(104, 72, 44, 255))
+        for f in (-0.34, -0.17, 0, 0.17, 0.34):
+            d.line([cx + larg * f, topo + 3,
+                    cx + larg * (f * 1.35), topo + alt * 0.24],
+                   fill=(70, 46, 28, 255), width=2)
+        # Janela alta e porta/rampa.
+        janela = [cx + larg * 0.20, topo + alt * 0.34,
+                  cx + larg * 0.34, topo + alt * 0.52]
+        d.rectangle(janela, fill=(255, 216, 140, 255),
+                    outline=(82, 56, 34, 255), width=3)
+        d.line([(janela[0] + janela[2]) / 2, janela[1],
+                (janela[0] + janela[2]) / 2, janela[3]],
+               fill=(82, 56, 34, 255), width=2)
+        porta_x = cx - larg * 0.10
+        d.rectangle([porta_x - larg * 0.075, base - alt * 0.48,
+                     porta_x + larg * 0.075, base - alt * 0.16],
+                    fill=(74, 50, 30, 255), outline=(54, 36, 22, 255), width=3)
+        if modo in ("construcao", "animais"):
+            # Rampa larga até o chão para família/animais entrarem.
+            d.polygon([(porta_x - larg * 0.075, base - alt * 0.16),
+                       (porta_x + larg * 0.075, base - alt * 0.16),
+                       (cx - larg * 0.34, base + self.h * 0.018),
+                       (cx - larg * 0.48, base + self.h * 0.018)],
+                      fill=(132, 94, 54, 255))
+            for f in (0.2, 0.45, 0.7):
+                x1 = porta_x - larg * 0.075 + (cx - larg * 0.48 - porta_x) * f
+                x2 = porta_x + larg * 0.075 + (cx - larg * 0.34 - porta_x) * f
+                y = base - alt * 0.16 + (self.h * 0.018 + alt * 0.16) * f
+                d.line([x1, y, x2, y], fill=(104, 72, 42, 255), width=2)
+        if modo == "pomba":
+            # Convés na frente da arca: Noé e a esposa pisam nele.
+            deck_y = self.h * 0.815
+            d.polygon([(cx - larg * 0.48, deck_y), (cx + larg * 0.48, deck_y),
+                       (cx + larg * 0.42, deck_y + self.h * 0.035),
+                       (cx - larg * 0.42, deck_y + self.h * 0.035)],
+                      fill=(140, 100, 60, 255),
+                      outline=(96, 68, 42, 255), width=3)
+            for f in (-0.36, -0.18, 0.0, 0.18, 0.36):
+                d.line([cx + larg * f, deck_y,
+                        cx + larg * f * 0.9, deck_y + self.h * 0.035],
+                       fill=(110, 78, 48, 255), width=2)
+        if modo == "construcao":
+            # Andaime e tábuas ainda sendo pregadas.
+            for f in (-0.44, 0.44):
+                x = cx + larg * f
+                d.line([x, base, x, topo + alt * 0.10],
+                       fill=(96, 68, 42, 255), width=4)
+            for f in (0.30, 0.55, 0.80):
+                y = topo + alt * f
+                d.line([cx - larg * 0.47, y, cx - larg * 0.38, y],
+                       fill=(96, 68, 42, 255), width=3)
+                d.line([cx + larg * 0.38, y, cx + larg * 0.47, y],
+                       fill=(96, 68, 42, 255), width=3)
+            for i in range(4):
+                x = cx - larg * (0.40 - i * 0.035)
+                d.line([x, base - alt * 0.16, x + larg * 0.10,
+                        base - alt * (0.16 + i * 0.035)],
+                       fill=(196, 156, 98, 255), width=5)
+        return cx, base, larg, alt
+
+    def _desenhar_arco_iris(self, d, t, forte=True):
+        cx = self.w * 0.50
+        cores = [(226, 64, 58), (242, 140, 48), (246, 206, 72),
+                 (82, 178, 92), (62, 132, 206), (128, 92, 190)]
+        largura = max(7, int(self.w * (0.026 if forte else 0.018)))
+        for i, cor in enumerate(cores):
+            r = self.w * 0.48 - i * largura
+            d.arc([cx - r, self.h * 0.14 + i * largura, cx + r,
+                   self.h * 1.04 - i * largura],
+                  180, 360, fill=cor + (255,), width=largura)
+
+    def _desenhar_animal(self, d, tipo, x, y, escala, t, fase=0.0, direcao=1):
+        """Animal simples, mas reconhecível e em escala com o personagem."""
+        u = min(self.w, self.h) / 480 * escala
+        passo = math.sin(t * 5.0 + fase) * 3 * u
+        if tipo != "pomba":
+            cor_sombra = _escurecer(self.cor_chao, 0.72)
+            d.ellipse([x - 52 * u, y - 4 * u, x + 52 * u, y + 7 * u],
+                      fill=cor_sombra + (255,))
+        if tipo == "ovelha":
+            self._desenhar_ovelha(d, x, y - 34 * u, escala, t, fase)
+            return
+        if tipo == "elefante":
+            corpo = (142, 148, 158)
+            for dx in (-34, -14, 22, 40):
+                d.line([x + dx * u, y - 34 * u,
+                        x + (dx + passo * (1 if dx < 0 else -1) * 0.4) * u, y],
+                       fill=_escurecer(corpo, 0.78) + (255,),
+                       width=max(5, int(11 * u)))
+            d.ellipse([x - 58 * u, y - 88 * u, x + 58 * u, y - 28 * u],
+                      fill=corpo + (255,))
+            hx = x + direcao * 58 * u
+            d.ellipse([hx - 30 * u, y - 96 * u, hx + 30 * u, y - 38 * u],
+                      fill=corpo + (255,))
+            d.ellipse([min(hx - direcao * 24 * u, hx + direcao * 8 * u),
+                       y - 92 * u,
+                       max(hx - direcao * 24 * u, hx + direcao * 8 * u),
+                       y - 48 * u],
+                      fill=_escurecer(corpo, 0.86) + (255,))
+            tromba = [(hx + direcao * 24 * u, y - 72 * u),
+                      (hx + direcao * 42 * u, y - 48 * u),
+                      (hx + direcao * 36 * u, y - 18 * u)]
+            d.line(tromba, fill=corpo + (255,), width=max(5, int(10 * u)),
+                   joint="curve")
+            d.ellipse([hx + direcao * 8 * u - 3 * u, y - 76 * u,
+                       hx + direcao * 8 * u + 3 * u, y - 70 * u],
+                      fill=(28, 28, 34, 255))
+            d.line([x - direcao * 56 * u, y - 76 * u,
+                    x - direcao * 68 * u, y - 38 * u],
+                   fill=_escurecer(corpo, 0.78) + (255,), width=max(3, int(5 * u)))
+        elif tipo == "leao":
+            corpo = (196, 146, 76)
+            for dx in (-30, -12, 20, 36):
+                d.line([x + dx * u, y - 28 * u,
+                        x + (dx + passo * 0.5) * u, y],
+                       fill=_escurecer(corpo, 0.82) + (255,),
+                       width=max(4, int(8 * u)))
+            d.ellipse([x - 50 * u, y - 66 * u, x + 50 * u, y - 24 * u],
+                      fill=corpo + (255,))
+            hx = x + direcao * 52 * u
+            for ang in range(0, 360, 30):
+                rad = math.radians(ang)
+                d.line([(hx + math.cos(rad) * 22 * u, y - 58 * u + math.sin(rad) * 22 * u),
+                        (hx + math.cos(rad) * 34 * u, y - 58 * u + math.sin(rad) * 34 * u)],
+                       fill=(128, 78, 38, 255), width=max(4, int(7 * u)))
+            d.ellipse([hx - 24 * u, y - 82 * u, hx + 24 * u, y - 34 * u],
+                      fill=(220, 174, 104, 255))
+            for lado in (-1, 1):
+                d.ellipse([hx + lado * 9 * u - 2.5 * u, y - 64 * u,
+                           hx + lado * 9 * u + 2.5 * u, y - 59 * u],
+                          fill=(34, 28, 24, 255))
+            d.line([hx - 8 * u, y - 46 * u, hx + 8 * u, y - 46 * u],
+                   fill=(92, 58, 40, 255), width=2)  # boca fechada
+            d.line([x - direcao * 48 * u, y - 54 * u,
+                    x - direcao * 68 * u, y - 76 * u],
+                   fill=corpo + (255,), width=max(3, int(5 * u)))
+            d.ellipse([min(x - direcao * 74 * u, x - direcao * 62 * u),
+                       y - 84 * u,
+                       max(x - direcao * 74 * u, x - direcao * 62 * u),
+                       y - 70 * u],
+                      fill=(128, 78, 38, 255))
+        elif tipo == "camelo":
+            corpo = (190, 148, 96)
+            for dx in (-34, -16, 24, 40):
+                d.line([x + dx * u, y - 48 * u,
+                        x + (dx + passo * 0.6) * u, y],
+                       fill=_escurecer(corpo, 0.84) + (255,),
+                       width=max(4, int(8 * u)))
+            d.ellipse([x - 54 * u, y - 92 * u, x + 54 * u, y - 42 * u],
+                      fill=corpo + (255,), outline=_escurecer(corpo, 0.62) + (255,),
+                      width=max(2, int(3 * u)))
+            d.ellipse([x - 34 * u, y - 112 * u, x - 2 * u, y - 78 * u],
+                      fill=corpo + (255,))
+            d.ellipse([x + 4 * u, y - 110 * u, x + 34 * u, y - 78 * u],
+                      fill=corpo + (255,))
+            d.rectangle([x - 24 * u, y - 104 * u, x + 24 * u, y - 78 * u],
+                        fill=(150, 64, 72, 255))
+            pescoco = [(x + direcao * 44 * u, y - 78 * u),
+                       (x + direcao * 66 * u, y - 112 * u),
+                       (x + direcao * 82 * u, y - 116 * u)]
+            d.line(pescoco, fill=corpo + (255,), width=max(6, int(13 * u)),
+                   joint="curve")
+            hx, hy = x + direcao * 88 * u, y - 118 * u
+            d.ellipse([hx - 17 * u, hy - 11 * u, hx + 19 * u, hy + 11 * u],
+                      fill=corpo + (255,))
+            d.ellipse([hx + direcao * 4 * u - 2.5 * u, hy - 5 * u,
+                       hx + direcao * 4 * u + 2.5 * u, hy],
+                      fill=(34, 28, 24, 255))
+        elif tipo == "pomba":
+            bater = math.sin(t * 10 + fase) * 14 * u
+            d.ellipse([x - 30 * u, y - 14 * u, x + 30 * u, y + 14 * u],
+                      fill=(248, 248, 244, 255), outline=(196, 200, 206, 255))
+            d.polygon([(x - 4 * u, y - 6 * u), (x - 34 * u, y - 34 * u - bater),
+                       (x + 18 * u, y - 18 * u)],
+                      fill=(238, 240, 244, 255), outline=(196, 200, 206, 255))
+            hx = x + direcao * 32 * u
+            d.ellipse([hx - 12 * u, y - 20 * u, hx + 12 * u, y + 4 * u],
+                      fill=(248, 248, 244, 255))
+            d.polygon([(hx + direcao * 10 * u, y - 10 * u),
+                       (hx + direcao * 24 * u, y - 6 * u),
+                       (hx + direcao * 10 * u, y - 2 * u)],
+                      fill=(240, 176, 64, 255))
+            d.ellipse([hx + direcao * 3 * u - 2 * u, y - 13 * u,
+                       hx + direcao * 3 * u + 2 * u, y - 9 * u],
+                      fill=(34, 34, 40, 255))
+            # Ramo de oliveira no bico.
+            bx, by = hx + direcao * 22 * u, y - 5 * u
+            d.line([(bx, by), (bx + direcao * 24 * u, by + 8 * u)],
+                   fill=(92, 124, 62, 255), width=max(2, int(3 * u)))
+            for f in (0.3, 0.55, 0.8):
+                lx = bx + direcao * 24 * u * f
+                ly = by + 8 * u * f
+                d.ellipse([lx - 7 * u, ly - 10 * u, lx + 7 * u, ly],
+                          fill=(104, 154, 76, 255))
+            d.polygon([(x - direcao * 26 * u, y - 4 * u),
+                       (x - direcao * 52 * u, y - 16 * u),
+                       (x - direcao * 48 * u, y + 8 * u)],
+                      fill=(238, 240, 244, 255))
+        elif tipo == "sapo":
+            salto = abs(math.sin(t * 4.5 + fase)) * 12 * u
+            yy = y - salto
+            d.ellipse([x - 24 * u, yy - 24 * u, x + 24 * u, yy],
+                      fill=(82, 166, 82, 255))
+            for lado in (-1, 1):
+                d.ellipse([x + lado * 13 * u - 7 * u, yy - 36 * u,
+                           x + lado * 13 * u + 7 * u, yy - 22 * u],
+                          fill=(82, 166, 82, 255))
+                d.ellipse([x + lado * 13 * u - 2.5 * u, yy - 32 * u,
+                           x + lado * 13 * u + 2.5 * u, yy - 27 * u],
+                          fill=(24, 34, 24, 255))
+                d.line([(x + lado * 18 * u, yy - 8 * u),
+                        (x + lado * 32 * u, yy)], fill=(62, 138, 62, 255),
+                       width=max(3, int(6 * u)))
+            d.line([x - 10 * u, yy - 12 * u, x + 10 * u, yy - 12 * u],
+                   fill=(42, 92, 46, 255), width=2)
+
+    def _desenhar_ovelha(self, d, x, y, escala, t, fase):
+        passo = math.sin(t * 5.2 + fase) * 3 * escala
+        corpo_l, corpo_a = 72 * escala, 42 * escala
+        cor_sombra = _escurecer(self.cor_chao, 0.74)
+        d.ellipse([x - corpo_l * 0.52, y + corpo_a * 0.66,
+                   x + corpo_l * 0.52, y + corpo_a * 0.88],
+                  fill=cor_sombra + (255,))
+        # Pernas primeiro (atrás do corpo), sempre ligadas a ele.
+        for dx, sinal in ((-corpo_l * 0.30, 1), (-corpo_l * 0.12, -1),
+                          (corpo_l * 0.18, -1), (corpo_l * 0.34, 1)):
+            pe_x = x + dx + passo * sinal
+            d.line([x + dx, y + corpo_a * 0.25, pe_x, y + corpo_a * 0.78],
+                   fill=(45, 40, 36, 255), width=max(2, int(3.4 * escala)))
+        d.ellipse([x - corpo_l / 2, y - corpo_a / 2,
+                   x + corpo_l / 2, y + corpo_a / 2], fill=(246, 244, 238, 255))
+        for dx, dy, r in ((-0.28, -0.28, 0.30), (0.02, -0.38, 0.34),
+                          (0.30, -0.24, 0.28)):
+            cx, cy = x + corpo_l * dx, y + corpo_a * dy
+            rr = corpo_a * r
+            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr],
+                      fill=(252, 250, 244, 255))
+        cabeca_y = y - corpo_a * 0.18 + max(0, math.sin(t * 1.4 + fase)) * corpo_a * 0.22
+        hx = x + corpo_l * 0.52
+        d.ellipse([hx - 8 * escala, cabeca_y - 7 * escala,
+                   hx + 10 * escala, cabeca_y + 8 * escala], fill=(48, 42, 38, 255))
+        d.ellipse([hx + 3 * escala, cabeca_y - 3 * escala,
+                   hx + 6 * escala, cabeca_y], fill=(255, 255, 255, 255))
+
+    def _desenhar_clima(self, d, t, somente_nevoa=False):
+        if somente_nevoa:
+            pass
+        elif self.tem_chuva:
+            for x0, y0, vel in self._gotas:
+                y = ((y0 + t * vel) % 1.15 - 0.07) * self.h
+                x = (x0 + t * 0.045) % 1.05 * self.w
+                d.line([x, y, x - 5, y + 17], fill=(185, 205, 228, 190), width=2)
+            # Relâmpago ocasional (clarão breve, sem piscar forte).
+            if math.sin(t * 0.9 + self.seed) > 0.982:
+                rx = self.w * (0.22 + 0.5 * ((self.seed * 37) % 10) / 10)
+                pontos = [(rx, 0), (rx - self.w * 0.045, self.h * 0.16),
+                          (rx + self.w * 0.02, self.h * 0.17),
+                          (rx - self.w * 0.06, self.h * 0.34)]
+                d.line(pontos, fill=(255, 250, 200, 255),
+                       width=max(3, self.w // 90), joint="curve")
+        if not somente_nevoa and self.tem_neve:
+            for x0, y0, vel, fase in self._flocos:
+                y = ((y0 + t * vel) % 1.1 - 0.05) * self.h
+                x = (x0 + math.sin(t * 1.3 + fase) * 0.018) * self.w
+                r = 2.2
+                d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 220))
+        if somente_nevoa and self.tipo == "terror" and not self.interior:
+            # Névoa baixa deslizando do lado de fora (atrás do personagem).
+            for i in range(6):
+                x = ((i * 0.23 + t * 0.018) % 1.35 - 0.18) * self.w
+                y = self.h * (0.74 + 0.035 * (i % 3))
+                rx = self.w * 0.15
+                d.ellipse([x - rx, y - 9, x + rx, y + 9],
+                          fill=(62, 72, 96, 255))
+
+    def _desenhar_fogo(self, d, t):
+        # Posição contextual: fogueira ao lado, nunca flutuando no meio.
+        cx = self.w * (0.72 if not self.interior else 0.78)
+        cy = self.h * 0.865
+        for i, (larg, alt, cor) in enumerate(((0.085, 0.17, (255, 122, 20)),
+                                              (0.058, 0.125, (255, 176, 32)),
+                                              (0.032, 0.082, (255, 226, 92)))):
+            tremor = math.sin(t * (7 + i * 2) + i * 2.1) * self.w * 0.012
+            ponta_x = cx + tremor
+            ponta_y = cy - self.h * alt * (1 + 0.10 * math.sin(t * 9 + i))
+            d.polygon([(cx - self.w * larg, cy), (ponta_x, ponta_y),
+                       (cx + self.w * larg, cy)], fill=cor + (235,))
+        for dx, ciclo, vel in self._faiscas:
+            prog = (ciclo + t * vel) % 1.0
+            x = cx + dx * self.w + math.sin(t * 5 + ciclo * 20) * 7
+            y = cy - prog * self.h * 0.24
+            r = max(1.2, 3.2 * (1 - prog))
+            d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 190, 70, 220))
+        d.line([cx - self.w * 0.07, cy + 4, cx + self.w * 0.07, cy - 2],
+               fill=(74, 48, 28, 255), width=max(4, self.w // 70))
+
+    # ------------------------------------------------------------------
+    # Personagem articulado (boca fechada, membros ligados nas juntas)
+    # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Boneco de palito COM TEXTURA (boca fechada, membros ligados)
+    # ------------------------------------------------------------------
+    def _visual_personagem(self, papel):
+        """Roupa/pele/cabelo por papel: quem é quem se reconhece na cena."""
+        base = {"pele": (206, 150, 104), "cabelo": (52, 38, 28),
+                "roupa": (52, 118, 176), "roupa2": (245, 190, 72),
+                "calca": (58, 72, 104), "sapato": (40, 36, 40),
+                "barba": False, "tunica": False, "armadura": False,
+                "chapeu": None, "cabelo_longo": False, "asas": False}
+        biblico = dict(base, pele=(198, 140, 98), cabelo=(58, 40, 28),
+                       roupa=(246, 214, 148), roupa2=(150, 112, 72),
+                       calca=(198, 140, 98), sapato=(92, 64, 40),
+                       barba=True, tunica=True)
+        visuais = {
+            "biblico": biblico,
+            "pastor": dict(biblico, roupa=(216, 196, 156)),
+            "davi": dict(biblico, pele=(214, 158, 112), barba=False,
+                         roupa=(226, 208, 170)),
+            "jovem": dict(biblico, barba=False),
+            "jose": dict(biblico, barba=False, roupa=(228, 210, 172),
+                         roupa2=(164, 124, 78)),
+            "daniel": dict(biblico, barba=False, roupa=(206, 196, 176),
+                           roupa2=(92, 104, 140)),
+            "golias": dict(biblico, roupa=(112, 78, 58), roupa2=(74, 52, 40),
+                           calca=(92, 68, 52), armadura=True, chapeu="capacete"),
+            "soldado": dict(biblico, barba=False, roupa=(126, 104, 78),
+                            roupa2=(84, 66, 50), calca=(104, 84, 62),
+                            armadura=True, chapeu="capacete"),
+            "rei": dict(biblico, roupa=(112, 52, 96), roupa2=(232, 188, 84),
+                        chapeu="coroa"),
+            "farao": dict(biblico, barba=False, roupa=(240, 232, 210),
+                          roupa2=(222, 176, 64), chapeu="nemes"),
+            "marinheiro1": dict(biblico, barba=False, roupa=(72, 128, 196),
+                                roupa2=(238, 226, 196), chapeu="lenco"),
+            "marinheiro2": dict(biblico, roupa=(204, 96, 80),
+                                roupa2=(238, 226, 196), chapeu="lenco2"),
+            "marinheiro3": dict(biblico, barba=False, roupa=(88, 168, 116),
+                                roupa2=(222, 204, 164), chapeu="lenco3"),
+            "mulher": dict(biblico, barba=False, roupa=(168, 92, 104),
+                           roupa2=(238, 220, 190), cabelo_longo=True,
+                           chapeu="veu"),
+            "mulher2": dict(biblico, barba=False, roupa=(92, 122, 150),
+                            roupa2=(238, 220, 190), cabelo_longo=True,
+                            chapeu="veu"),
+            "crianca": dict(biblico, barba=False, roupa=(204, 172, 120)),
+            "anjo": dict(biblico, barba=False, pele=(232, 190, 152),
+                         cabelo=(150, 112, 64), roupa=(246, 244, 236),
+                         roupa2=(232, 200, 110), asas=True),
+            "mercador": dict(biblico, roupa=(128, 84, 120),
+                             roupa2=(232, 188, 84), chapeu="turbante"),
+            "servo": dict(biblico, barba=False, roupa=(176, 158, 128)),
+            "terror": dict(base, pele=(216, 200, 186), cabelo=(18, 16, 24),
+                           roupa=(44, 40, 60), roupa2=(26, 22, 36),
+                           calca=(32, 30, 44), sapato=(16, 14, 20),
+                           chapeu="capuz"),
+            "propaganda": dict(base, roupa=(38, 58, 110),
+                               roupa2=(255, 196, 64), calca=(34, 40, 64)),
+            "atleta": dict(base, pele=(178, 122, 84), roupa=(240, 116, 48),
+                           roupa2=(255, 214, 92), calca=(42, 62, 96),
+                           sapato=(245, 245, 245)),
+            "professor": dict(base, roupa=(64, 128, 112),
+                              roupa2=(245, 220, 150)),
+            "chef": dict(base, roupa=(246, 246, 242), roupa2=(196, 64, 54),
+                         calca=(70, 70, 80), chapeu="chef"),
+            "reporter": dict(base, roupa=(44, 72, 128),
+                             roupa2=(220, 64, 64), calca=(40, 44, 62)),
+            "streamer": dict(base, roupa=(88, 52, 140),
+                             roupa2=(120, 255, 220), calca=(36, 32, 58),
+                             chapeu="fones"),
+            "jonas": dict(biblico, roupa=(232, 214, 178),
+                          roupa2=(146, 108, 70)),
+            "noe": dict(biblico, cabelo=(196, 188, 176),
+                        roupa=(206, 188, 154), roupa2=(128, 96, 64)),
+            "moises": dict(biblico, cabelo=(120, 104, 92),
+                           roupa=(222, 204, 168), roupa2=(150, 84, 62)),
+            "jaco": dict(biblico, roupa=(218, 198, 160),
+                         roupa2=(112, 128, 92)),
+            "esau": dict(biblico, pele=(188, 128, 88), cabelo=(96, 52, 34),
+                         roupa=(172, 118, 84), roupa2=(120, 76, 52)),
+            "biblico2": dict(biblico, pele=(176, 122, 84),
+                             roupa=(196, 178, 146), roupa2=(104, 122, 140)),
+            "soldado2": dict(biblico, roupa=(116, 96, 72),
+                             roupa2=(76, 60, 46), calca=(96, 78, 58),
+                             armadura=True, chapeu="capacete"),
+            "oficial": dict(biblico, barba=False, roupa=(128, 92, 132),
+                            roupa2=(232, 188, 84)),
+            "oficial2": dict(biblico, roupa=(92, 116, 140),
+                             roupa2=(232, 188, 84)),
+            "servo2": dict(biblico, barba=False, pele=(176, 122, 84),
+                           roupa=(164, 146, 118)),
+            "moderna": dict(base, pele=(232, 182, 142), cabelo=(70, 44, 30),
+                            roupa=(196, 92, 128), roupa2=(250, 236, 200),
+                            calca=(58, 72, 120), cabelo_longo=True),
+            "comedia": dict(base, pele=(238, 192, 150), cabelo=(40, 32, 28),
+                            roupa=(250, 196, 64), roupa2=(64, 160, 200),
+                            calca=(90, 70, 160)),
+            "moderno": dict(base, roupa=(36, 116, 232), roupa2=(255, 202, 40), calca=(44, 52, 92)),
+            "moderno2": dict(base, pele=(150, 102, 72), roupa=(72, 160, 104),
+                             roupa2=(250, 220, 120), calca=(64, 58, 88)),
+            "moderno3": dict(base, pele=(232, 182, 142), cabelo=(96, 62, 36),
+                             roupa=(204, 92, 76), roupa2=(250, 236, 200),
+                             calca=(52, 84, 120), cabelo_longo=True),
+            "moderno4": dict(base, pele=(122, 82, 58), roupa=(240, 184, 64),
+                             roupa2=(70, 110, 170), calca=(58, 64, 76)),
+        }
+        if papel in visuais:
+            return dict(visuais[papel])
+        por_tipo = {"biblica": "biblico", "terror": "terror",
+                    "propaganda": "propaganda", "motivacional": "atleta",
+                    "tutorial": "professor", "explicacao": "professor",
+                    "receita": "chef", "noticia": "reporter",
+                    "gameplay": "streamer"}
+        return dict(visuais.get(por_tipo.get(self.tipo, "moderno"), base))
+
+    def _capsula(self, d, p0, p1, cor, largura, afunila=0.82):
+        """Membro flat com contorno preto grosso e uniforme."""
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        comp = max(1.0, math.hypot(dx, dy))
+        ux, uy = dx / comp, dy / comp
+        px, py = -uy, ux
+        r0, r1 = largura * 0.5, largura * 0.5 * afunila
+        extra = max(2.6, largura * 0.30)
+        for exp, cor_desenho in ((extra, CONTORNO), (0.0, _saturar(cor))):
+            a, b = r0 + exp, r1 + exp
+            d.polygon([(p0[0] + px * a, p0[1] + py * a),
+                       (p1[0] + px * b, p1[1] + py * b),
+                       (p1[0] - px * b, p1[1] - py * b),
+                       (p0[0] - px * a, p0[1] - py * a)],
+                      fill=cor_desenho + (255,))
+            for p, r in ((p0, a), (p1, b)):
+                d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r],
+                          fill=cor_desenho + (255,))
+
+    def _linha_textura(self, d, p0, p1, cor, largura):
+        self._capsula(d, p0, p1, cor, largura, afunila=0.92)
+
+    def _tecido(self, d, pontos, cor, armadura=False, balanco=0.0):
+        """Roupa de cor chapada saturada, sem textura, contorno grosso."""
+        cor = _saturar(cor)
+        largura = max(4, int(min(self.w, self.h) * 0.010))
+        d.polygon(pontos, fill=cor + (255,))
+        if armadura:
+            topo_l, topo_r, baixo_r, baixo_l = pontos
+            altura = max(1.0, baixo_l[1] - topo_l[1])
+            for i in range(1, 4):
+                f = i / 4
+                y = topo_l[1] + altura * f
+                xl = topo_l[0] + (baixo_l[0] - topo_l[0]) * f
+                xr = topo_r[0] + (baixo_r[0] - topo_r[0]) * f
+                d.line([xl, y, xr, y], fill=CONTORNO + (255,),
+                       width=max(2, largura // 2))
+        d.line(pontos + [pontos[0]], fill=CONTORNO + (255,),
+               width=largura, joint="curve")
+
+    def _desenhar_personagem(self, d, t, duracao, x_centro=None, y_chao=None,
+                             escala=1.0, gigante=False, papel=None,
+                             acao=None, fase=0.0, direcao=1, objeto=None,
+                             altura_px=None, expressao=None):
+        """Boneco de palito texturizado com rig de 2 ossos e atuação.
+
+        Movimento modelado nos projetos abertos citados no README:
+        ciclo de caminhada contato->descida->passagem->subida com pés
+        resolvidos por IK (joelho/cotovelo de verdade), antecipação e
+        overshoot nos gestos, follow-through em cabeça/braços/barra da
+        túnica, squash & stretch nos pulos e respiração/piscar no idle.
+        Boca sempre fechada. Devolve posição/mãos/cabeça.
+        """
+        tt = t + fase
+        prog = min(1.0, max(0.0, t / max(0.1, duracao)))
+        if acao == "corda":
+            acao = "segurar_corda"
+        if acao is None:
+            if self.tipo in ("propaganda", "tutorial", "explicacao", "noticia"):
+                acao = "gesticular"
+            elif self.tipo == "terror":
+                acao = "aproximar"
+            elif self.tipo == "motivacional":
+                acao = "vencer" if prog > 0.62 else "andar"
+            elif self.dentro_peixe:
+                acao = "orar"
+            elif self.barco:
+                acao = "barco"
+            else:
+                acao = "andar"
+        if x_centro is None:
+            if self.tipo in ("propaganda", "tutorial", "explicacao", "noticia"):
+                x = self.w * (0.42 + 0.018 * math.sin(tt * 1.1))
+            elif self.tipo == "terror":
+                x = self.w * (0.40 + 0.13 * _ease_in_out(prog))
+                escala *= 0.92 + 0.20 * _ease_in_out(prog)
+            elif self.tipo == "motivacional":
+                x = self.w * (0.30 + 0.30 * _ease_in_out(min(1.0, prog / 0.62)))
+            elif self.barco or self.dentro_peixe:
+                x = self.w * 0.50
+            else:
+                ida = 0.5 - 0.5 * math.cos(prog * math.pi * 1.55)
+                x = self.w * (0.30 + 0.38 * _ease_in_out(ida))
+        else:
+            x = x_centro
+        if y_chao is None:
+            y_chao = self.h * (0.755 if self.barco else 0.865)
+        if self.barco and x_centro is None:
+            y_chao += math.sin(t * 1.7) * self.h * 0.008
+
+        if altura_px is None:
+            base = min(self.h * 0.292, self.w * 0.55) if self.h >= self.w \
+                else self.h * 0.52
+            altura = base * escala * (1.52 if gigante else 1.0)
+        else:
+            altura = altura_px
+        A = altura
+        cores = self._visual_personagem(papel)
+        if gigante and papel is None:
+            cores = self._visual_personagem("golias")
+        largura_membro = max(7.0, A * 0.068)
+        raio_cabeca = A * 0.160
+
+        # --- Pose deitado (Jacó dormindo / Golias caído) -------------------
+        if acao in ("dormir", "caido"):
+            respira = math.sin(tt * 1.5) * A * 0.006 if acao == "dormir" else 0.0
+            comp = A * 0.92
+            cabeca = (x - direcao * comp * 0.36, y_chao - raio_cabeca * 0.85)
+            quadril = (x + direcao * comp * 0.08, y_chao - A * 0.095)
+            ombro = (x - direcao * comp * 0.23, y_chao - A * 0.125 - respira)
+            cor_sombra = (10, 48, 66) if self.dentro_peixe else \
+                _escurecer(self.cor_chao, 0.70)
+            d.ellipse([x - comp * 0.52, y_chao - A * 0.012,
+                       x + comp * 0.52, y_chao + A * 0.020],
+                      fill=cor_sombra + (255,))
+            for lado, dobra in ((-1, 0.04), (1, 0.12)):
+                quadril_lado = (quadril[0], quadril[1] + lado * A * 0.012)
+                pe = (x + direcao * comp * 0.48, y_chao - A * 0.022)
+                joelho = _ik_dois_ossos(quadril_lado, pe, A * 0.24, A * 0.23,
+                                        polo=-1)
+                joelho = (joelho[0], min(joelho[1],
+                                         y_chao - A * (0.05 + dobra * 0.3)))
+                cor_coxa = cores["roupa"] if cores["tunica"] else cores["calca"]
+                self._capsula(d, quadril_lado, joelho, cor_coxa, largura_membro)
+                self._capsula(d, joelho, pe, cores["calca"], largura_membro * 0.9)
+                self._sapato(d, pe, A, direcao, cores)
+            tronco = [(ombro[0], ombro[1] - A * 0.078),
+                      (quadril[0], quadril[1] - A * 0.088),
+                      (quadril[0], quadril[1] + A * 0.078),
+                      (ombro[0], ombro[1] + A * 0.078)]
+            self._tecido(d, tronco, cores["roupa"], cores["armadura"])
+            maos = {}
+            for lado in (-1, 1):
+                ombro_lado = (ombro[0], ombro[1] + lado * A * 0.02)
+                mao = (ombro[0] + direcao * A * (0.19 + 0.03 * lado),
+                       y_chao - A * 0.028)
+                cotovelo = _ik_dois_ossos(ombro_lado, mao, A * 0.17, A * 0.16,
+                                          polo=1)
+                self._capsula(d, ombro_lado, cotovelo, cores["roupa"],
+                              largura_membro)
+                self._capsula(d, cotovelo, mao, cores["pele"],
+                              largura_membro * 0.88)
+                maos[lado] = mao
+            self._desenhar_cabeca(d, cabeca, raio_cabeca, cores, tt,
+                                  expressao or "dormindo", direcao)
+            return {"x": x, "y_chao": y_chao, "altura": A,
+                    "cabeca": cabeca, "ombro": ombro, "quadril": quadril,
+                    "maos": maos}
+
+        # --- Estado do corpo: squash, salto, respiração, balanços ----------
+        celebrando = acao == "celebrar" or (acao == "vencer" and prog > 0.62)
+        andando = acao in ("andar", "fugir", "aproximar", "carregar",
+                           "andar_gesticulando", "andar_reagir") or \
+            (acao == "vencer" and prog <= 0.62)
+        velocidade = 7.8 if acao == "fugir" else 5.6 if acao != "carregar" else 4.2
+        passo = tt * velocidade
+        respira = math.sin(tt * 1.9) * 0.5 + 0.5
+        salto = 0.0
+        squash = 1.0
+        if celebrando:
+            # Pulo com antecipação (agacha), stretch no ar, squash ao pousar.
+            tempo_celebracao = (max(0.0, t - 0.62 * duracao) + fase
+                                if acao == "vencer" else tt)
+            u = (tempo_celebracao / 0.92) % 1.0
+            if u < 0.22:
+                squash = 1.0 - 0.10 * _ease_in_out(u / 0.22)
+            elif u < 0.62:
+                f = (u - 0.22) / 0.40
+                salto = math.sin(f * math.pi) * A * 0.085
+                squash = 1.0 + 0.055 * math.sin(f * math.pi)
+            elif u < 0.78:
+                squash = 1.0 - 0.085 * math.sin((u - 0.62) / 0.16 * math.pi)
+            else:
+                squash = 1.0 - 0.02 * math.sin((u - 0.78) / 0.22 * math.pi)
+        agacha = {"agachar": 0.13, "colher": 0.12, "medo": 0.055,
+                  "reagir": 0.03, "orar": 0.20, "barco": 0.035}.get(acao, 0.0)
+        if andando:
+            # Descida na passagem do peso, subida na passagem da perna.
+            bob = (0.5 - 0.5 * math.cos(passo * 2)) * A * 0.016
+            balanco_quadril = math.sin(passo) * A * 0.010
+        else:
+            bob = respira * A * 0.0035
+            balanco_quadril = math.sin(tt * 0.9) * A * 0.004
+        tremor = (math.sin(tt * 14) * (0.65 + 0.35 * math.sin(tt * 2.3))
+                  * A * 0.0030 if acao in ("medo", "reagir") else 0.0)
+        inclinacao = direcao * A * (0.055 if acao == "fugir" else
+                                    0.030 if acao in ("andar", "lutar", "funda",
+                                                      "andar_gesticulando",
+                                                      "andar_reagir")
+                                    else 0.012 if acao in ("gesticular", "apontar")
+                                    else 0.0)
+        if acao == "barco":
+            # Absorve o balanço do navio inclinando ao contrário.
+            inclinacao = -math.sin(t * 1.7) * A * 0.035
+        if acao == "segurar_corda":
+            inclinacao = -direcao * A * (0.02 + 0.035 * _pulso(tt, 1.5))
+        if acao == "construir":
+            inclinacao = direcao * A * (0.02 + 0.03 * _pulso(tt, 0.85))
+        if acao == "orar":
+            inclinacao = direcao * A * 0.045
+        if acao in ("agachar", "colher"):
+            inclinacao = direcao * A * 0.065
+        quadril = (x + balanco_quadril + inclinacao * 0.4 + tremor,
+                   y_chao - A * (0.400 - agacha) * squash - bob - salto)
+        ombro = (x - balanco_quadril * 0.7 + inclinacao,
+                 y_chao - A * (0.640 - agacha * 1.25) * squash - bob - salto
+                 - respira * A * 0.004)
+        # Cabeça com atraso (follow-through): chega depois do tronco.
+        cabeca = (ombro[0] + inclinacao * 0.30
+                  + math.sin(tt * (velocidade if andando else 1.3) - 0.7)
+                  * A * (0.007 if andando else 0.004),
+                  ombro[1] - raio_cabeca * 1.04
+                  - (respira * A * 0.003 if not andando else 0.0))
+
+        # Sombra de contato suave, menor e mais clara quando no ar.
+        cor_sombra = (10, 48, 66) if self.dentro_peixe else \
+            _escurecer(self.cor_chao, 0.66)
+        if self.barco:
+            cor_sombra = (74, 48, 28)
+        altura_salto = salto / max(1.0, A * 0.085)
+        # Alpha de verdade: a sombra escurece qualquer piso (calçada,
+        # praça, convés) sem virar uma mancha da cor errada.
+        for f, alfa in ((1.0, 58), (0.78, 78), (0.55, 104)):
+            rx = A * 0.19 * f * (1.0 - 0.25 * altura_salto)
+            alfa = int(alfa * (1.0 - 0.45 * altura_salto))
+            d.ellipse([x - rx - A * 0.02, y_chao - A * 0.008,
+                       x + rx - A * 0.02, y_chao + A * 0.022],
+                      fill=(28, 36, 50, alfa))
+
+        # Asas do anjo atrás do tronco, batendo com easing.
+        if cores["asas"]:
+            bater = _ease_in_out(0.5 + 0.5 * math.sin(tt * 3.2))
+            for lado in (-1, 1):
+                base_asa = (ombro[0] + lado * A * 0.045, ombro[1])
+                ponta = (ombro[0] + lado * A * (0.33 + 0.04 * bater),
+                         ombro[1] - A * (0.22 + 0.08 * bater))
+                baixo = (ombro[0] + lado * A * 0.26, ombro[1] + A * 0.15)
+                meio = (ombro[0] + lado * A * 0.30,
+                        ombro[1] - A * (0.10 + 0.05 * bater))
+                d.polygon([base_asa, ponta, meio, baixo],
+                          fill=(242, 244, 250, 255),
+                          outline=(168, 176, 196, 255), width=3)
+                for f in (0.3, 0.55, 0.8):
+                    d.line([base_asa,
+                            (base_asa[0] + (ponta[0] - base_asa[0]) * f,
+                             base_asa[1] + (baixo[1] - base_asa[1]) * f
+                             - A * 0.05 * bater)],
+                           fill=(198, 206, 222, 255), width=2)
+            d.ellipse([cabeca[0] - raio_cabeca * 0.72,
+                       cabeca[1] - raio_cabeca * 1.66,
+                       cabeca[0] + raio_cabeca * 0.72,
+                       cabeca[1] - raio_cabeca * 1.34],
+                      outline=(255, 220, 110, 255),
+                      width=max(3, int(A * 0.013)))
+
+        # --- Pernas: alvos dos pés + IK (joelho de verdade) ----------------
+        pes = {}
+        comp_coxa, comp_canela = A * 0.218, A * 0.212
+        for lado in (-1, 1):
+            quadril_lado = (quadril[0] + lado * A * 0.038, quadril[1])
+            if acao == "orar":
+                joelho = (x + lado * A * 0.105, y_chao - A * 0.020)
+                pe = (x + lado * A * 0.12 - direcao * A * 0.13,
+                      y_chao - A * 0.014)
+                pes[lado] = pe
+                cor_coxa = cores["roupa"] if cores["tunica"] else cores["calca"]
+                self._capsula(d, quadril_lado, joelho, cor_coxa, largura_membro)
+                self._capsula(d, joelho, pe, cores["calca"],
+                              largura_membro * 0.9)
+                self._sapato(d, pe, A, -direcao, cores)
+                continue
+            if andando or celebrando:
+                # Ciclo: contato -> descida -> passagem -> subida.
+                alcance = A * (0.165 if acao == "fugir" else
+                               0.105 if acao == "carregar" else 0.140)
+                if celebrando:
+                    alcance = A * 0.10
+                    u = ((tempo_celebracao / 0.92)
+                         + (0.0 if lado < 0 else 0.5)) % 1.0
+                else:
+                    u = ((passo / (2 * math.pi))
+                         + (0.0 if lado < 0 else 0.5)) % 1.0
+                if u < 0.55:
+                    # Apoio: pé no chão deslizando para trás (sem patinar).
+                    f = u / 0.55
+                    pe_x = direcao * alcance * (1.0 - 2.0 * f)
+                    pe_y = 0.0
+                    rolagem = f
+                else:
+                    # Balanço em Hermite: o pé sai do chão ainda indo
+                    # para trás e pousa já recuando na velocidade do
+                    # apoio, sem plantada dura nem salto de velocidade.
+                    f = (u - 0.55) / 0.45
+                    tangente = -2.0 * 0.45 / 0.55
+                    pe_x = direcao * alcance * _hermite(
+                        f, -1.0, 1.0, tangente, tangente)
+                    pe_y = (math.sin(f * math.pi) ** 1.35) * A * \
+                        (0.082 if acao == "fugir" else 0.060)
+                    rolagem = 0.0
+                pe = (x + lado * A * 0.030 + pe_x,
+                      y_chao - pe_y - salto)
+            elif acao in ("lutar", "funda", "barco", "segurar_corda", "leme",
+                          "construir", "agachar", "colher"):
+                pe = (x + lado * A * 0.155 + (direcao * A * 0.03 if lado == direcao else -direcao * A * 0.02),
+                      y_chao)
+                rolagem = 0.5
+            else:
+                # Parado com peso trocando de perna (idle vivo).
+                pe = (x + lado * A * 0.105
+                      + (direcao * A * 0.035 if lado == direcao else 0.0),
+                      y_chao)
+                rolagem = 0.5
+            pes[lado] = pe
+            joelho = _ik_dois_ossos(quadril_lado, pe, comp_coxa, comp_canela,
+                                    polo=-direcao)
+            cor_coxa = cores["roupa"] if cores["tunica"] else cores["calca"]
+            self._capsula(d, quadril_lado, joelho, cor_coxa, largura_membro * 1.18)
+            cor_canela = cores["pele"] if cores["tunica"] else cores["calca"]
+            self._capsula(d, joelho, pe, cor_canela, largura_membro * 0.88)
+            self._sapato(d, pe, A, direcao, cores, rolagem)
+
+        # --- Tronco com barra que balança atrasada -------------------------
+        ombro_l = A * (0.145 if cores["armadura"] else 0.130) / math.sqrt(squash)
+        quadril_l = A * (0.165 if cores["tunica"] else 0.135) / math.sqrt(squash)
+        if andando:
+            balanco_barra = math.sin(passo - 0.95) * A * 0.020
+        elif celebrando:
+            balanco_barra = math.sin(tt * 6.8 - 0.8) * A * 0.016
+        else:
+            balanco_barra = math.sin(tt * 1.7 - 0.8) * A * 0.005
+        barra_y = quadril[1] + A * (0.095 if cores["tunica"] else 0.040)
+        tronco = [(ombro[0] - ombro_l, ombro[1] - A * 0.012),
+                  (ombro[0] + ombro_l, ombro[1] - A * 0.012),
+                  (quadril[0] + quadril_l + balanco_barra, barra_y),
+                  (quadril[0] - quadril_l + balanco_barra, barra_y)]
+        if papel in ("golias", "soldado") or objeto == "escudo":
+            sx = ombro[0] - direcao * A * 0.235
+            sy = ombro[1] + A * 0.20 + math.sin(tt * 2.1) * A * 0.006
+            rw, rh = A * 0.125, A * 0.235
+            d.rounded_rectangle([sx - rw, sy - rh, sx + rw, sy + rh],
+                                radius=int(rw * 0.45),
+                                fill=(132, 94, 58, 255),
+                                outline=(74, 50, 32, 255), width=3)
+            for f in (-0.55, 0, 0.55):
+                d.line([sx + rw * f, sy - rh + 5, sx + rw * f, sy + rh - 5],
+                       fill=(98, 68, 42, 255), width=2)
+            d.ellipse([sx - rw * 0.28, sy - rw * 0.28,
+                       sx + rw * 0.28, sy + rw * 0.28],
+                      fill=(200, 160, 88, 255),
+                      outline=(140, 104, 54, 255), width=2)
+        self._tecido(d, tronco, cores["roupa"], cores["armadura"],
+                     balanco=balanco_barra)
+        # Gola em V, faixa diagonal da túnica e cinto.
+        d.polygon([(ombro[0] - A * 0.038, ombro[1] - A * 0.010),
+                   (ombro[0] + A * 0.038, ombro[1] - A * 0.010),
+                   (ombro[0], ombro[1] + A * 0.055)],
+                  fill=cores["pele"] + (255,))
+        if cores["tunica"] and not cores["armadura"]:
+            faixa = [(ombro[0] - ombro_l * 0.88, ombro[1] + A * 0.042),
+                     (ombro[0] - ombro_l * 0.42, ombro[1] + A * 0.008),
+                     (quadril[0] + quadril_l * 0.72 + balanco_barra,
+                      quadril[1] - A * 0.006),
+                     (quadril[0] + quadril_l * 0.30 + balanco_barra,
+                      quadril[1] + A * 0.030)]
+            cor_faixa = _misturar(cores["roupa2"], cores["roupa"], 0.35)
+            d.polygon(faixa, fill=cor_faixa + (255,))
+        cinto_y = quadril[1] - A * 0.012
+        d.line([(quadril[0] - quadril_l * 0.90, cinto_y),
+                (quadril[0] + quadril_l * 0.90, cinto_y)],
+               fill=cores["roupa2"] + (255,), width=max(3, int(A * 0.028)))
+        if papel == "propaganda":
+            d.polygon([(ombro[0] - A * 0.030, ombro[1] + 2),
+                       (ombro[0] + A * 0.030, ombro[1] + 2),
+                       (ombro[0], quadril[1] - A * 0.04)],
+                      fill=(245, 245, 245, 255))
+            d.polygon([(ombro[0] - A * 0.015, ombro[1] + 4),
+                       (ombro[0] + A * 0.015, ombro[1] + 4),
+                       (ombro[0] + A * 0.010, quadril[1] - A * 0.07),
+                       (ombro[0] - A * 0.010, quadril[1] - A * 0.07)],
+                      fill=(214, 48, 64, 255))
+        if papel == "chef":
+            d.polygon([(ombro[0] - ombro_l * 0.8, ombro[1] + A * 0.05),
+                       (ombro[0] + ombro_l * 0.8, ombro[1] + A * 0.05),
+                       (quadril[0] + quadril_l * 0.85, barra_y),
+                       (quadril[0] - quadril_l * 0.85, barra_y)],
+                      fill=(250, 250, 246, 255))
+            d.line([(ombro[0] - ombro_l * 0.8, ombro[1] + A * 0.05),
+                    (quadril[0] - quadril_l * 0.85, barra_y)],
+                   fill=(196, 64, 54, 255), width=2)
+
+        # --- Braços: alvo da mão por ação + IK (cotovelo de verdade) -------
+        maos = {}
+        comp_braco, comp_ante = A * 0.150, A * 0.140
+        gesto = _pulso(tt, 1.7)
+        gesto_atraso = _pulso(tt, 1.7, fase=-0.09)
+        for lado in (-1, 1):
+            ombro_lado = (ombro[0] + lado * ombro_l * 0.94,
+                          ombro[1] + A * 0.018)
+            principal = lado == direcao
+            if acao == "andar_gesticulando" and principal:
+                # Anda atravessando o lugar gesticulando com o braço da
+                # frente; o outro balança no ritmo do passo.
+                mao = (x + direcao * A * (0.20 + 0.13 * gesto),
+                       ombro[1] + A * (0.17 - 0.20 * gesto))
+            elif acao == "andar_reagir":
+                # Anda com as mãos erguidas de surpresa (reação em marcha).
+                susto = _ease_out_back(min(1.0, t / 0.35), 1.6)
+                mao = (x + lado * A * (0.15 + 0.10 * susto),
+                       ombro[1] - A * (0.02 + 0.17 * susto)
+                       + math.sin(tt * 8.5 + lado * 2) * A * 0.005)
+            elif acao in ("gesticular", "apresentar"):
+                if principal:
+                    # Arco de gesto: sobe com overshoot, desce suave.
+                    mao = (x + direcao * A * (0.20 + 0.13 * gesto),
+                           ombro[1] + A * (0.17 - 0.20 * gesto))
+                else:
+                    mao = (x - direcao * A * (0.17 + 0.05 * gesto_atraso),
+                           quadril[1] - A * (0.03 + 0.09 * gesto_atraso))
+            elif celebrando:
+                erguer = 1.0
+                if acao == "vencer":
+                    erguer = _ease_out_back(min(1.0, tempo_celebracao / 0.35), 1.4)
+                onda = math.sin(tempo_celebracao * 6.8 + lado * 1.2) * A * 0.018
+                mao = (x + lado * A * (0.16 + 0.11 * erguer),
+                       ombro[1] - A * (0.02 + 0.27 * erguer) + onda - salto * 0.4)
+            elif acao == "orar":
+                mao = (x + lado * A * 0.028,
+                       ombro[1] + A * (0.175 + 0.010 * respira))
+            elif acao == "barco":
+                # Braços abertos equilibrando, atrasados do balanço do navio.
+                bal = math.sin(t * 1.7 - 0.55)
+                mao = (x + lado * A * 0.30,
+                       quadril[1] - A * (0.10 + lado * 0.05 * bal))
+            elif acao == "segurar_corda":
+                puxa = _pulso(tt, 1.5, fase=0.0 if lado > 0 else 0.06)
+                mao = (x + direcao * A * (0.30 - 0.09 * puxa),
+                       ombro[1] - A * (0.16 - 0.05 * lado)
+                       + A * 0.05 * puxa)
+            elif acao == "leme":
+                giro = math.sin(tt * 1.9)
+                mao = (x + direcao * A * (0.26 + 0.02 * lado * giro),
+                       ombro[1] + A * (0.15 + 0.045 * lado)
+                       + giro * A * 0.020)
+            elif acao in ("reagir", "medo"):
+                susto = _ease_out_back(min(1.0, t / 0.35), 1.6)
+                mao = (x + lado * A * (0.15 + 0.10 * susto),
+                       ombro[1] - A * (0.02 + 0.17 * susto)
+                       + math.sin(tt * 8.5 + lado * 2) * A * 0.005)
+            elif acao == "apontar":
+                erguer = _ease_out_back(min(1.0, t / 0.40), 1.35)
+                if principal:
+                    mao = (x + direcao * A * (0.16 + 0.22 * erguer),
+                           ombro[1] + A * (0.16 - 0.14 * erguer)
+                           + math.sin(tt * 2.2) * A * 0.006)
+                else:
+                    mao = (x - direcao * A * 0.19, quadril[1] + A * 0.01)
+            elif acao == "lutar":
+                soco = _pulso(tt, 0.78, fase=0.0 if lado > 0 else 0.5)
+                mao = (x + direcao * A * (0.20 + 0.15 * soco),
+                       ombro[1] + A * (0.09 + 0.030 * lado - 0.02 * soco))
+            elif acao == "funda":
+                if principal:
+                    ang = tt * 7.2
+                    mao = (x + direcao * A * 0.23 + math.cos(ang) * A * 0.095,
+                           ombro[1] - A * 0.17 + math.sin(ang) * A * 0.115)
+                else:
+                    mao = (x - direcao * A * 0.26,
+                           quadril[1] - A * 0.05
+                           + math.sin(tt * 4.5) * A * 0.012)
+            elif acao == "construir":
+                if principal:
+                    # Martelada: arma devagar (antecipação), bate rápido.
+                    u = (tt / 0.85) % 1.0
+                    if u < 0.55:
+                        f = _ease_in_out(u / 0.55)
+                        mao = (x + direcao * A * (0.30 - 0.10 * f),
+                               ombro[1] + A * (0.10 - 0.30 * f))
+                    elif u < 0.72:
+                        f = _ease_in_cubic((u - 0.55) / 0.17)
+                        mao = (x + direcao * A * (0.20 + 0.13 * f),
+                               ombro[1] + A * (-0.20 + 0.32 * f))
+                    else:
+                        f = _ease_out_cubic((u - 0.72) / 0.28)
+                        mao = (x + direcao * A * (0.33 - 0.03 * f),
+                               ombro[1] + A * (0.12 - 0.02 * f))
+                else:
+                    mao = (x + direcao * A * 0.21, quadril[1] - A * 0.03)
+            elif acao in ("carregar", "controle", "cozinhar"):
+                if acao == "cozinhar" and principal:
+                    mao = (x + direcao * A * 0.29 + math.cos(tt * 4.2) * A * 0.034,
+                           quadril[1] - A * 0.05 + math.sin(tt * 4.2) * A * 0.024)
+                else:
+                    mao = (x + direcao * A * 0.235 + lado * A * 0.048,
+                           quadril[1] - A * 0.045
+                           + math.sin(tt * (velocidade if andando else 1.9)
+                                      - 0.6) * A * 0.007)
+            elif acao == "abraco":
+                abre = _pulso(tt, 2.2)
+                mao = (x + direcao * A * (0.24 + 0.07 * abre),
+                       ombro[1] + A * (0.16 + 0.05 * lado - 0.03 * abre))
+            elif acao in ("agachar", "colher"):
+                mao = (x + lado * A * 0.17 + direcao * A * 0.10,
+                       y_chao - A * (0.09 + 0.045 * _pulso(tt, 1.4,
+                                                            fase=lado * 0.08)))
+            elif andando:
+                # Braço balança oposto à perna do mesmo lado, com atraso.
+                fase_braco = passo + (0 if lado < 0 else math.pi) - 0.35
+                amp = A * (0.115 if acao == "fugir" else 0.085)
+                mao = (x + lado * A * 0.175 + math.sin(fase_braco) * amp,
+                       quadril[1] - A * 0.005
+                       + math.cos(fase_braco) * A * 0.020)
+            else:
+                # Idle: braços respirando, peso trocando devagar.
+                mao = (x + lado * A * (0.175 + 0.007 * respira),
+                       quadril[1] + A * 0.005 - respira * A * 0.007
+                       + math.sin(tt * 0.9 + lado) * A * 0.004)
+            maos[lado] = mao
+            cotovelo = _ik_dois_ossos(ombro_lado, mao, comp_braco, comp_ante,
+                                      polo=lado)
+            cor_manga = cores["roupa"]
+            self._capsula(d, ombro_lado, cotovelo, cor_manga,
+                          largura_membro * 1.06)
+            self._capsula(d, cotovelo, mao, cores["pele"],
+                          largura_membro * 0.86)
+            self._mao(d, mao, A, cores, direcao if principal else -direcao)
+
+        self._desenhar_objeto_mao(d, objeto, maos, A, tt, direcao,
+                                  y_chao, papel)
+        # Pescoço curto + cabeça (com piscar e olhar dentro dela).
+        self._capsula(d, (ombro[0], ombro[1] - A * 0.01),
+                      (cabeca[0], cabeca[1] + raio_cabeca * 0.78),
+                      cores["pele"], max(4.0, A * 0.034), afunila=0.92)
+        inclinacao_cabeca = inclinacao / max(1.0, A) * 0.55
+        if acao == "orar":
+            inclinacao_cabeca += direcao * 0.16
+        if acao == "medo":
+            inclinacao_cabeca -= direcao * 0.10
+        self._desenhar_cabeca(d, cabeca, raio_cabeca, cores, tt,
+                              expressao or ("medo" if acao == "medo" else None),
+                              direcao, inclinacao=inclinacao_cabeca)
+        return {"x": x, "y_chao": y_chao, "altura": A,
+                "cabeca": cabeca, "ombro": ombro, "quadril": quadril,
+                "maos": maos, "pes": pes}
+
+    def _sapato(self, d, pe, A, direcao, cores, rolagem=0.5):
+        """Pé/sapato simplificado e grande, com rolagem calcanhar→ponta."""
+        cx = pe[0] + direcao * A * 0.035
+        cy = pe[1] - A * 0.006
+        rx, ry = A * 0.075, A * 0.034
+        angulo = (_clamp01(rolagem) - 0.5) * 0.52 * direcao
+        cos_a, sin_a = math.cos(angulo), math.sin(angulo)
+        pontos = []
+        for i in range(24):
+            theta = i / 24 * math.tau
+            px, py = math.cos(theta) * rx, math.sin(theta) * ry
+            pontos.append((cx + px * cos_a - py * sin_a,
+                           cy + px * sin_a + py * cos_a))
+        d.polygon(pontos, fill=_saturar(cores["sapato"]) + (255,),
+                  outline=CONTORNO + (255,), width=max(3, int(A * 0.014)))
+
+    def _mao(self, d, mao, A, cores, direcao=1):
+        """Mão redonda simplificada com polegar."""
+        r = max(5.0, A * 0.040)
+        d.ellipse([mao[0] - r, mao[1] - r, mao[0] + r, mao[1] + r],
+                  fill=_saturar(cores["pele"]) + (255,),
+                  outline=CONTORNO + (255,), width=max(3, int(A * 0.013)))
+        tx, ty = mao[0] + direcao * r * 0.82, mao[1] - r * 0.25
+        d.ellipse([tx - r * 0.38, ty - r * 0.38, tx + r * 0.38, ty + r * 0.38],
+                  fill=_saturar(cores["pele"]) + (255,),
+                  outline=CONTORNO + (255,), width=max(2, int(A * 0.010)))
+
+    def _desenhar_cabeca(self, d, cabeca, raio, cores, t, expressao=None,
+                         direcao=1, inclinacao=0.0):
+        """Cabeça chibi flat: olhos ovais enormes e boca expressiva."""
+        cx, cy = cabeca
+        ox = inclinacao * raio * 0.45
+        cont = max(4, int(raio * 0.10))
+        pele = _saturar(cores["pele"], 1.18)
+        cabelo = _saturar(cores["cabelo"], 1.25)
+        # Chifrinhos vermelhos de quem está mau/bravo.
+        if expressao in ("bravo", "mau", "gritando"):
+            for lado in (-1, 1):
+                base = (cx + lado * raio * 0.58, cy - raio * 0.82)
+                ponta = (cx + lado * raio * 0.86, cy - raio * 1.38)
+                outra = (cx + lado * raio * 0.28, cy - raio * 0.96)
+                d.polygon([base, ponta, outra], fill=(232, 38, 42, 255),
+                          outline=CONTORNO + (255,), width=cont)
+        if cores["cabelo_longo"]:
+            balanco = math.sin(t * 1.8 - 0.9) * raio * 0.08
+            for lado in (-1, 1):
+                d.polygon([(cx + lado * raio * 0.62, cy - raio * 0.62),
+                           (cx + lado * raio * 1.12 + balanco, cy + raio * 1.55),
+                           (cx + lado * raio * 0.34 + balanco * 0.6, cy + raio * 1.62)],
+                          fill=cabelo + (255,), outline=CONTORNO + (255,), width=cont)
+        for lado in (-1, 1):
+            ex = cx + lado * raio * 0.98
+            d.ellipse([ex - raio * 0.17, cy - raio * 0.12,
+                       ex + raio * 0.17, cy + raio * 0.28],
+                      fill=pele + (255,), outline=CONTORNO + (255,), width=cont)
+        # Rosto levemente oval, maior que o corpo permite ler de longe.
+        d.ellipse([cx - raio, cy - raio * 1.04, cx + raio, cy + raio],
+                  fill=pele + (255,), outline=CONTORNO + (255,), width=cont)
+        chapeu = cores["chapeu"]
+        if chapeu == "capuz":
+            d.arc([cx - raio * 1.18, cy - raio * 1.24,
+                   cx + raio * 1.18, cy + raio * 1.18], 155, 385,
+                  fill=_saturar(cores["roupa2"]) + (255,), width=max(8, int(raio * 0.34)))
+            d.arc([cx - raio * 1.18, cy - raio * 1.24,
+                   cx + raio * 1.18, cy + raio * 1.18], 155, 385,
+                  fill=CONTORNO + (255,), width=max(2, cont // 2))
+        elif chapeu == "capacete":
+            d.pieslice([cx - raio * 1.08, cy - raio * 1.22,
+                        cx + raio * 1.08, cy + raio * 0.36], 180, 360,
+                       fill=(184, 128, 62, 255), outline=CONTORNO + (255,), width=cont)
+            d.rectangle([cx - raio * 1.12, cy - raio * 0.46,
+                         cx + raio * 1.12, cy - raio * 0.24],
+                        fill=(132, 88, 44, 255), outline=CONTORNO + (255,), width=cont)
+            crista = math.sin(t * 3.1 - 0.6) * raio * 0.05
+            d.polygon([(cx - raio * 0.16 + ox, cy - raio * 1.16),
+                       (cx + raio * 0.16 + ox, cy - raio * 1.16),
+                       (cx + raio * 0.46 + ox + crista, cy - raio * 1.54),
+                       (cx - raio * 0.46 + ox + crista, cy - raio * 1.54)],
+                      fill=(224, 52, 48, 255), outline=CONTORNO + (255,), width=cont)
+        elif chapeu == "coroa":
+            pontos = []
+            for i, f in enumerate((-0.85, -0.55, -0.25, 0, 0.25, 0.55, 0.85)):
+                pontos.append((cx + raio * f + ox,
+                               cy - raio * (1.48 if i % 2 else 1.12)))
+            pontos += [(cx + raio * 0.85 + ox, cy - raio * 0.68),
+                       (cx - raio * 0.85 + ox, cy - raio * 0.68)]
+            d.polygon(pontos, fill=(255, 202, 40, 255),
+                      outline=CONTORNO + (255,), width=cont)
+            for f, cor_gema in ((-0.45, (230, 40, 70)), (0, (40, 130, 230)),
+                                (0.45, (40, 190, 110))):
+                r = raio * 0.12
+                d.ellipse([cx + raio * f + ox - r, cy - raio * 0.90 - r,
+                           cx + raio * f + ox + r, cy - raio * 0.90 + r],
+                          fill=cor_gema + (255,), outline=CONTORNO + (255,), width=2)
+        elif chapeu == "nemes":
+            d.polygon([(cx - raio * 0.95, cy - raio * 1.02),
+                       (cx + raio * 0.95, cy - raio * 1.02),
+                       (cx + raio * 1.28, cy + raio * 1.16),
+                       (cx + raio * 0.70, cy + raio * 1.16),
+                       (cx + raio * 0.60, cy - raio * 0.34),
+                       (cx - raio * 0.60, cy - raio * 0.34),
+                       (cx - raio * 0.70, cy + raio * 1.16),
+                       (cx - raio * 1.28, cy + raio * 1.16)],
+                      fill=(38, 92, 196, 255), outline=CONTORNO + (255,), width=cont)
+            for i in range(4):
+                y = cy - raio * (0.88 - i * 0.34)
+                d.line([cx - raio * 1.02, y, cx + raio * 1.02, y],
+                       fill=(255, 202, 40, 255), width=max(3, int(raio * 0.12)))
+        elif chapeu in ("lenco", "lenco2", "lenco3", "turbante", "veu"):
+            cor_lenco = {"lenco": (238, 58, 48), "lenco2": (255, 224, 150),
+                         "lenco3": (42, 128, 214), "turbante": (250, 232, 196),
+                         "veu": (250, 232, 196)}[chapeu]
+            d.pieslice([cx - raio * 1.05, cy - raio * 1.20,
+                        cx + raio * 1.05, cy + raio * 0.30], 180, 360,
+                       fill=cor_lenco + (255,), outline=CONTORNO + (255,), width=cont)
+            ponta = math.sin(t * 2.6 - 0.8) * raio * 0.12
+            d.polygon([(cx + raio * 0.82 + ox, cy - raio * 0.52),
+                       (cx + raio * 1.22 + ox + ponta, cy - raio * 0.02),
+                       (cx + raio * 0.78 + ox, cy - raio * 0.08)],
+                      fill=cor_lenco + (255,), outline=CONTORNO + (255,), width=cont)
+            if chapeu == "veu":
+                for lado in (-1, 1):
+                    d.polygon([(cx + lado * raio * 0.76, cy - raio * 0.52),
+                               (cx + lado * raio * 1.12, cy + raio * 1.38),
+                               (cx + lado * raio * 0.48, cy + raio * 1.44)],
+                              fill=cor_lenco + (255,), outline=CONTORNO + (255,), width=cont)
+        elif chapeu == "chef":
+            d.rectangle([cx - raio * 0.84, cy - raio * 1.18,
+                         cx + raio * 0.84, cy - raio * 0.60],
+                        fill=(255, 255, 250, 255), outline=CONTORNO + (255,), width=cont)
+            for dx in (-0.48, 0, 0.48):
+                d.ellipse([cx + raio * dx - raio * 0.46 + ox, cy - raio * 1.66,
+                           cx + raio * dx + raio * 0.46 + ox, cy - raio * 0.92],
+                          fill=(255, 255, 250, 255), outline=CONTORNO + (255,), width=cont)
+        elif chapeu == "fones":
+            d.arc([cx - raio * 1.12, cy - raio * 1.22,
+                   cx + raio * 1.12, cy + raio * 0.72], 180, 360,
+                  fill=(28, 26, 44, 255), width=max(6, int(raio * 0.22)))
+            for lado in (-1, 1):
+                d.rounded_rectangle(
+                    [cx + lado * raio * 0.96 - raio * 0.22, cy - raio * 0.38,
+                     cx + lado * raio * 0.96 + raio * 0.22, cy + raio * 0.46],
+                    radius=int(raio * 0.18), fill=(64, 42, 140, 255),
+                    outline=CONTORNO + (255,), width=cont)
+        else:
+            # Franja chapada em blocos, leitura imediata.
+            d.pieslice([cx - raio, cy - raio * 1.12,
+                        cx + raio, cy + raio * 0.42], 180, 360,
+                       fill=cabelo + (255,), outline=CONTORNO + (255,), width=cont)
+            for f in (-0.62, -0.21, 0.21, 0.62):
+                d.ellipse([cx + raio * f - raio * 0.24 + ox, cy - raio * 0.58,
+                           cx + raio * f + raio * 0.24 + ox, cy - raio * 0.10],
+                          fill=cabelo + (255,))
+            d.arc([cx - raio, cy - raio * 1.12, cx + raio, cy + raio * 0.42],
+                  180, 360, fill=CONTORNO + (255,), width=cont)
+        if cores["barba"]:
+            balanco = math.sin(t * 2.2 - 0.7) * raio * 0.04
+            cor_barba = _misturar(cabelo, (255, 255, 255), 0.10)
+            pontos = [(cx - raio * 0.78 + ox, cy + raio * 0.18),
+                      (cx - raio * 0.34 + ox, cy + raio * 0.50),
+                      (cx + ox, cy + raio * 0.56),
+                      (cx + raio * 0.34 + ox, cy + raio * 0.50),
+                      (cx + raio * 0.78 + ox, cy + raio * 0.18),
+                      (cx + raio * 0.48 + ox + balanco, cy + raio * 0.96),
+                      (cx + ox + balanco, cy + raio * 1.14),
+                      (cx - raio * 0.48 + ox + balanco, cy + raio * 0.96)]
+            d.polygon(pontos, fill=cor_barba + (255,),
+                      outline=CONTORNO + (255,), width=cont)
+        # Olhos ovais enormes, pupila marcada. O olhar faz sacada rápida
+        # e segura no alvo (não desliza sem parar); o piscar tem meio-
+        # fechado, em vez de trocar de aberto para fechado numa pose só.
+        intervalo_olhar = 1.15
+        indice_olhar = math.floor(t / intervalo_olhar)
+        def _alvo_olhar(indice):
+            sorte = (math.sin((indice + 1) * 17.17) * 24634.63) % 1.0
+            return (sorte * 2.0 - 1.0) * raio * 0.055
+        transicao_olhar = _ease_in_out(
+            min(1.0, (t - indice_olhar * intervalo_olhar) / 0.09))
+        olhar = (_lerp(_alvo_olhar(indice_olhar - 1),
+                       _alvo_olhar(indice_olhar), transicao_olhar)
+                 + direcao * raio * 0.04)
+        ciclo = (t * 0.29) % 1.0
+        distancia_piscar = min(ciclo, 1.0 - ciclo)
+        abertura_olho = _ease_in_out(min(1.0, distancia_piscar / 0.035))
+        if expressao == "dormindo":
+            abertura_olho = 0.0
+        piscando = abertura_olho < 0.18
+        for lado in (-1, 1):
+            ex = cx + lado * raio * 0.36 + ox + olhar * 0.5
+            ey = cy - raio * 0.02
+            if piscando:
+                d.line([ex - raio * 0.18, ey, ex + raio * 0.18, ey],
+                       fill=CONTORNO + (255,), width=max(3, int(raio * 0.10)))
+            else:
+                rw = raio * (0.16 if expressao == "medo" else 0.20)
+                rh = raio * (0.34 if expressao in ("medo", "surpreso")
+                             else 0.30) * (0.12 + 0.88 * abertura_olho)
+                d.ellipse([ex - rw, ey - rh, ex + rw, ey + rh],
+                          fill=(255, 255, 255, 255),
+                          outline=CONTORNO + (255,), width=max(3, int(raio * 0.075)))
+                pr = raio * 0.105
+                px = ex + olhar * 0.45
+                py = ey + (raio * 0.06 if expressao == "triste" else 0)
+                d.ellipse([px - pr, py - pr * 1.25, px + pr, py + pr * 1.25],
+                          fill=(18, 18, 24, 255))
+                d.ellipse([px - pr * 0.45, py - pr * 0.85,
+                           px + pr * 0.05, py - pr * 0.35],
+                          fill=(255, 255, 255, 255))
+            # Sobrancelha grossa e teatral.
+            if expressao in ("bravo", "mau", "gritando"):
+                y_in, y_out = ey - raio * 0.34, ey - raio * 0.52
+            elif expressao in ("medo", "surpreso", "triste", "chorando"):
+                y_in, y_out = ey - raio * 0.52, ey - raio * 0.40
+            elif expressao == "feliz":
+                y_in = y_out = ey - raio * 0.46
+            else:
+                y_in = y_out = ey - raio * 0.42
+            x_in = ex - lado * raio * 0.20
+            x_out = ex + lado * raio * 0.22
+            d.line([(x_in, y_in), (x_out, y_out)], fill=CONTORNO + (255,),
+                   width=max(4, int(raio * 0.13)))
+        # Veia de raiva.
+        if expressao in ("bravo", "mau", "gritando"):
+            vx, vy = cx + raio * 0.66 + ox, cy - raio * 0.58
+            r = raio * 0.16
+            for ang in (0.4, 1.7, 3.0, 4.4):
+                d.line([(vx, vy), (vx + math.cos(ang) * r, vy + math.sin(ang) * r)],
+                       fill=(232, 38, 42, 255), width=max(3, int(raio * 0.09)))
+        # Lágrimas exageradas.
+        if expressao in ("chorando", "triste"):
+            for lado in (-1, 1):
+                ex = cx + lado * raio * 0.52 + ox
+                for i in range(3):
+                    queda = ((t * 1.7 + i * 0.33 + (0.15 if lado > 0 else 0)) % 1.0)
+                    ly = cy + raio * (0.28 + (queda ** 1.65) * 0.85)
+                    lx = ex + lado * queda * raio * 0.22
+                    r = raio * 0.10 * (1.0 - queda * 0.58)
+                    d.polygon([(lx, ly - r * 1.7), (lx - r, ly + r * 0.5),
+                               (lx + r, ly + r * 0.5)],
+                              fill=(64, 180, 255, 255),
+                              outline=CONTORNO + (255,), width=2)
+                    d.ellipse([lx - r, ly - r * 0.2, lx + r, ly + r * 1.25],
+                              fill=(64, 180, 255, 255),
+                              outline=CONTORNO + (255,), width=2)
+        # Nariz mínimo: um pontinho/curvinha.
+        d.arc([cx + ox - raio * 0.06, cy + raio * 0.16,
+               cx + ox + raio * 0.10, cy + raio * 0.34], 300, 80,
+              fill=CONTORNO + (255,), width=max(2, int(raio * 0.055)))
+        # Boca muda de formato conforme a emoção.
+        boca_y = cy + raio * (0.46 if cores["barba"] else 0.52)
+        bw = max(3, int(raio * 0.11))
+        if expressao in ("feliz", "celebrando"):
+            d.pieslice([cx + ox - raio * 0.34, boca_y - raio * 0.20,
+                        cx + ox + raio * 0.34, boca_y + raio * 0.34],
+                       0, 180, fill=(112, 34, 42, 255),
+                       outline=CONTORNO + (255,), width=bw)
+            d.pieslice([cx + ox - raio * 0.20, boca_y + raio * 0.08,
+                        cx + ox + raio * 0.20, boca_y + raio * 0.34],
+                       0, 180, fill=(244, 110, 130, 255))
+        elif expressao in ("gritando", "bravo", "mau"):
+            d.ellipse([cx + ox - raio * 0.30, boca_y - raio * 0.10,
+                       cx + ox + raio * 0.30, boca_y + raio * 0.42],
+                      fill=(112, 34, 42, 255), outline=CONTORNO + (255,), width=bw)
+            d.rectangle([cx + ox - raio * 0.24, boca_y - raio * 0.06,
+                         cx + ox + raio * 0.24, boca_y + raio * 0.08],
+                        fill=(255, 255, 255, 255), outline=CONTORNO + (255,), width=2)
+        elif expressao in ("surpreso", "medo"):
+            d.ellipse([cx + ox - raio * 0.17, boca_y - raio * 0.08,
+                       cx + ox + raio * 0.17, boca_y + raio * 0.34],
+                      fill=(112, 34, 42, 255), outline=CONTORNO + (255,), width=bw)
+        elif expressao in ("chorando", "triste"):
+            d.arc([cx + ox - raio * 0.30, boca_y - raio * 0.02,
+                   cx + ox + raio * 0.30, boca_y + raio * 0.48],
+                  195, 345, fill=CONTORNO + (255,), width=bw)
+        elif expressao == "dormindo":
+            d.ellipse([cx + ox - raio * 0.10, boca_y,
+                       cx + ox + raio * 0.10, boca_y + raio * 0.18],
+                      outline=CONTORNO + (255,), width=max(2, bw - 1))
+        else:
+            d.arc([cx + ox - raio * 0.24, boca_y - raio * 0.14,
+                   cx + ox + raio * 0.24, boca_y + raio * 0.20],
+                  15, 165, fill=CONTORNO + (255,), width=bw)
+
+    def _desenhar_objeto_mao(self, d, objeto, maos, altura, t, direcao,
+                             y_chao, papel):
+        """Objeto preso à mão certa (cajado, funda, harpa, mic, controle...)."""
+        if not objeto or not maos:
+            return
+        mao = maos.get(direcao) or next(iter(maos.values()))
+        outra = maos.get(-direcao, mao)
+        if objeto == "cajado":
+            topo = (mao[0] + direcao * altura * 0.035, mao[1] - altura * 0.25)
+            pe = (mao[0] + direcao * altura * 0.11, y_chao)
+            self._linha_textura(d, topo, pe, (116, 80, 44),
+                                max(4, int(altura * 0.020)))
+            d.arc([topo[0] - altura * 0.055, topo[1] - altura * 0.055,
+                   topo[0] + altura * 0.055, topo[1] + altura * 0.055],
+                  270 if direcao > 0 else 90, 90 if direcao > 0 else 270,
+                  fill=(116, 80, 44, 255), width=max(3, int(altura * 0.018)))
+        elif objeto == "funda":
+            ang = t * 9.0
+            pedra = (mao[0] + math.cos(ang) * altura * 0.16,
+                     mao[1] + math.sin(ang) * altura * 0.14)
+            d.line([mao, pedra], fill=(92, 66, 42, 255), width=2)
+            d.line([outra, pedra], fill=(92, 66, 42, 255), width=1)
+            r = max(4.0, altura * 0.026)
+            d.ellipse([pedra[0] - r, pedra
