@@ -1,0 +1,1392 @@
+[1] - r, pedra[0] + r, pedra[1] + r],
+                      fill=(128, 124, 116, 255), outline=(74, 70, 64, 255))
+        elif objeto == "harpa":
+            cx, cy = mao[0] + direcao * altura * 0.10, mao[1] + altura * 0.10
+            topo = (cx, cy - altura * 0.24)
+            base = (cx - direcao * altura * 0.05, cy + altura * 0.18)
+            curva = (cx + direcao * altura * 0.20, cy - altura * 0.02)
+            d.line([topo, base], fill=(150, 104, 52, 255),
+                   width=max(4, int(altura * 0.022)))
+            d.line([topo, curva, base], fill=(150, 104, 52, 255),
+                   width=max(4, int(altura * 0.022)), joint="curve")
+            for f in (0.2, 0.4, 0.6, 0.8):
+                x = topo[0] + (curva[0] - topo[0]) * f
+                d.line([(x, topo[1] + altura * 0.10 * f),
+                        (base[0] + (x - base[0]) * 0.25, base[1])],
+                       fill=(246, 226, 170, 255), width=1)
+        elif objeto == "martelo":
+            cabo_fim = (mao[0] + direcao * altura * 0.13,
+                        mao[1] - altura * 0.11)
+            self._linha_textura(d, mao, cabo_fim, (128, 88, 50),
+                                max(4, int(altura * 0.020)))
+            d.polygon([(cabo_fim[0] - altura * 0.060, cabo_fim[1] - altura * 0.020),
+                       (cabo_fim[0] + altura * 0.060, cabo_fim[1] - altura * 0.045),
+                       (cabo_fim[0] + altura * 0.060, cabo_fim[1] + altura * 0.020),
+                       (cabo_fim[0] - altura * 0.060, cabo_fim[1] + altura * 0.045)],
+                      fill=(110, 114, 122, 255), outline=(62, 64, 72, 255))
+        elif objeto in ("cesta", "saco"):
+            cx = (mao[0] + outra[0]) / 2 + direcao * altura * 0.08
+            cy = max(mao[1], outra[1]) + altura * 0.08
+            bw, bh = altura * 0.17, altura * 0.15
+            cor = (166, 118, 66) if objeto == "cesta" else (196, 168, 118)
+            d.polygon([(cx - bw, cy), (cx + bw, cy),
+                       (cx + bw * 0.78, cy + bh), (cx - bw * 0.78, cy + bh)],
+                      fill=cor + (255,), outline=_escurecer(cor, 0.58) + (255,))
+            for f in (-0.6, -0.3, 0, 0.3, 0.6):
+                d.line([(cx + bw * f, cy), (cx + bw * f * 0.8, cy + bh)],
+                       fill=_escurecer(cor, 0.74) + (255,), width=1)
+            if objeto == "cesta":
+                for dx, cor_fruta in ((-0.45, (220, 76, 60)), (0, (240, 176, 64)),
+                                      (0.45, (120, 180, 84))):
+                    r = altura * 0.045
+                    d.ellipse([cx + bw * dx - r, cy - r * 1.25,
+                               cx + bw * dx + r, cy + r * 0.55],
+                              fill=cor_fruta + (255,))
+        elif objeto == "lanca":
+            topo = (mao[0] + direcao * altura * 0.08, mao[1] - altura * 0.52)
+            pe = (mao[0] + direcao * altura * 0.03, y_chao)
+            self._linha_textura(d, topo, pe, (116, 80, 44),
+                                max(4, int(altura * 0.018)))
+            d.polygon([(topo[0], topo[1] - altura * 0.09),
+                       (topo[0] - altura * 0.035, topo[1]),
+                       (topo[0] + altura * 0.035, topo[1])],
+                      fill=(196, 200, 206, 255), outline=(110, 114, 122, 255))
+        elif objeto == "pergaminho":
+            cx, cy = mao[0] + direcao * altura * 0.10, mao[1] + altura * 0.04
+            bw, bh = altura * 0.16, altura * 0.20
+            d.rectangle([cx - bw, cy - bh, cx + bw, cy + bh],
+                        fill=(242, 228, 192, 255), outline=(160, 128, 84, 255))
+            for i in range(4):
+                y = cy - bh * 0.62 + i * bh * 0.38
+                d.line([cx - bw * 0.72, y, cx + bw * 0.72, y],
+                       fill=(128, 104, 76, 255), width=2)
+            for lado in (-1, 1):
+                d.ellipse([cx + lado * bw - 5, cy - bh - 5,
+                           cx + lado * bw + 5, cy - bh + 5],
+                          fill=(196, 164, 112, 255))
+        elif objeto == "microfone":
+            fim = (mao[0] + direcao * altura * 0.05, mao[1] - altura * 0.10)
+            self._linha_textura(d, mao, fim, (42, 42, 52),
+                                max(4, int(altura * 0.022)))
+            r = altura * 0.055
+            d.ellipse([fim[0] - r, fim[1] - r, fim[0] + r, fim[1] + r],
+                      fill=(58, 62, 74, 255), outline=(150, 156, 168, 255), width=2)
+            d.rectangle([fim[0] - r, fim[1] + r * 0.45,
+                         fim[0] + r, fim[1] + r * 0.95],
+                        fill=(220, 64, 64, 255))
+        elif objeto == "megafone":
+            cx, cy = mao[0] + direcao * altura * 0.07, mao[1] - altura * 0.05
+            d.polygon([(cx - direcao * altura * 0.08, cy - altura * 0.045),
+                       (cx + direcao * altura * 0.13, cy - altura * 0.11),
+                       (cx + direcao * altura * 0.13, cy + altura * 0.11),
+                       (cx - direcao * altura * 0.08, cy + altura * 0.045)],
+                      fill=(255, 92, 60, 255), outline=(170, 48, 34, 255))
+            d.ellipse([cx + direcao * altura * 0.13 - altura * 0.025,
+                       cy - altura * 0.11,
+                       cx + direcao * altura * 0.13 + altura * 0.025,
+                       cy + altura * 0.11], fill=(255, 220, 90, 255))
+        elif objeto == "controle":
+            cx = (mao[0] + outra[0]) / 2 + direcao * altura * 0.06
+            cy = (mao[1] + outra[1]) / 2
+            bw, bh = altura * 0.13, altura * 0.060
+            d.rounded_rectangle([cx - bw, cy - bh, cx + bw, cy + bh],
+                                radius=int(bh * 0.8), fill=(42, 22, 74, 255),
+                                outline=(120, 255, 220, 255), width=3)
+            d.ellipse([cx - bw * 0.72, cy - bh * 0.42,
+                       cx - bw * 0.30, cy + bh * 0.42],
+                      fill=(120, 255, 220, 255))
+            for dx, dy, cor in ((0.38, -0.35, (255, 220, 60)),
+                                (0.68, 0, (80, 200, 255)),
+                                (0.38, 0.35, (80, 255, 120))):
+                r = altura * 0.020
+                d.ellipse([cx + bw * dx - r, cy + bh * dy - r,
+                           cx + bw * dx + r, cy + bh * dy + r],
+                          fill=cor + (255,))
+        elif objeto == "colher":
+            fim = (mao[0] + direcao * altura * 0.17, mao[1] + altura * 0.10)
+            self._linha_textura(d, mao, fim, (150, 104, 58),
+                                max(3, int(altura * 0.016)))
+            d.ellipse([fim[0] - altura * 0.045, fim[1] - altura * 0.025,
+                       fim[0] + altura * 0.045, fim[1] + altura * 0.025],
+                      fill=(196, 200, 206, 255))
+        elif objeto == "tigela":
+            cx, cy = mao[0] + direcao * altura * 0.10, mao[1] + altura * 0.05
+            bw = altura * 0.115
+            d.pieslice([cx - bw, cy - bw * 0.55, cx + bw, cy + bw * 0.75],
+                       0, 180, fill=(150, 92, 58, 255))
+            d.ellipse([cx - bw, cy - bw * 0.22, cx + bw, cy + bw * 0.22],
+                      fill=(214, 164, 96, 255))
+
+    # ------------------------------------------------------------------
+    # Cenário e elenco coerentes com o trecho narrado
+    # ------------------------------------------------------------------
+    def _p(self, d, t, duracao, x, y, escala=1.0, papel=None, acao=None,
+           fase=0.0, direcao=1, objeto=None, expressao=None):
+        return self._desenhar_personagem(
+            d, t, duracao, x_centro=self.w * x, y_chao=self.h * y,
+            escala=escala, papel=papel, acao=acao, fase=fase,
+            direcao=direcao, objeto=objeto, expressao=expressao)
+
+    def _ovelhas_cena(self, d, t, posicoes):
+        for x, y, escala, fase in posicoes:
+            xx = ((x + t * 0.008 * escala) % 1.10 - 0.05) * self.w
+            self._desenhar_ovelha(d, xx, y * self.h,
+                                  escala * min(self.w, self.h) / 480, t, fase)
+
+    def _desenhar_tenda(self, d, x, y, escala=1.0, cor=(196, 168, 124)):
+        larg, alt = self.w * 0.30 * escala, self.h * 0.24 * escala
+        cx, base = self.w * x, self.h * y
+        d.polygon([(cx - larg / 2, base), (cx, base - alt),
+                   (cx + larg / 2, base)], fill=cor + (255,))
+        for f in (-0.32, -0.16, 0, 0.16, 0.32):
+            d.line([(cx, base - alt), (cx + larg * f, base)],
+                   fill=_escurecer(cor, 0.82) + (255,), width=1)
+        d.polygon([(cx - larg * 0.13, base), (cx, base - alt * 0.58),
+                   (cx + larg * 0.13, base)], fill=(74, 56, 40, 255))
+        d.line([(cx, base - alt), (cx, base - alt - self.h * 0.045 * escala)],
+               fill=(92, 66, 42, 255), width=3)
+        d.polygon([(cx, base - alt - self.h * 0.045 * escala),
+                   (cx + larg * 0.16, base - alt - self.h * 0.030 * escala),
+                   (cx, base - alt - self.h * 0.014 * escala)],
+                  fill=(164, 64, 54, 255))
+
+    def _desenhar_palacio(self, d, t):
+        # Colunas, degraus, banners e trono em escala maior que as pessoas.
+        base = self.h * 0.865
+        d.rectangle([0, self.h * 0.16, self.w, base],
+                    fill=(226, 198, 154, 255))
+        for i in range(6):
+            x = self.w * (0.06 + i * 0.176)
+            larg = self.w * 0.055
+            d.rectangle([x - larg, self.h * 0.20, x + larg, base],
+                        fill=(238, 218, 178, 255),
+                        outline=(176, 142, 96, 255), width=2)
+            for yy in range(int(self.h * 0.24), int(base), 34):
+                d.line([x - larg, yy, x + larg, yy],
+                       fill=(206, 178, 132, 255), width=1)
+            d.rectangle([x - larg * 1.25, self.h * 0.17,
+                         x + larg * 1.25, self.h * 0.21],
+                        fill=(188, 150, 96, 255))
+        d.rectangle([0, self.h * 0.13, self.w, self.h * 0.18],
+                    fill=(172, 132, 82, 255))
+        for x in (0.24, 0.76):
+            bx = self.w * x
+            d.rectangle([bx - self.w * 0.045, self.h * 0.20,
+                         bx + self.w * 0.045, self.h * 0.46],
+                        fill=(128, 52, 72, 255))
+            d.polygon([(bx - self.w * 0.045, self.h * 0.46),
+                       (bx + self.w * 0.045, self.h * 0.46),
+                       (bx, self.h * 0.52)], fill=(128, 52, 72, 255))
+            d.ellipse([bx - 12, self.h * 0.28, bx + 12, self.h * 0.28 + 24],
+                      fill=(240, 200, 96, 255))
+        # Trono ao fundo, à direita.
+        tx, ty = self.w * 0.68, base
+        d.rectangle([tx - self.w * 0.09, ty - self.h * 0.30,
+                     tx + self.w * 0.09, ty - self.h * 0.08],
+                    fill=(128, 52, 72, 255), outline=(92, 62, 36, 255), width=3)
+        d.rectangle([tx - self.w * 0.11, ty - self.h * 0.10,
+                     tx + self.w * 0.11, ty], fill=(150, 104, 58, 255))
+        for f in (-0.06, 0, 0.06):
+            d.ellipse([tx + self.w * f - 7, ty - self.h * 0.25,
+                       tx + self.w * f + 7, ty - self.h * 0.25 + 14],
+                      fill=(240, 200, 96, 255))
+
+    def _desenhar_prisao(self, d, t, sonho=False):
+        base = self.h * 0.865
+        d.rectangle([0, self.h * 0.12, self.w, base],
+                    fill=(150, 134, 112, 255))
+        for yy in range(int(self.h * 0.16), int(base), 42):
+            d.line([0, yy, self.w, yy], fill=(122, 106, 88, 255), width=2)
+            for xx in range((yy // 42 % 2) * 34, self.w, 68):
+                d.line([xx, yy, xx, yy + 42], fill=(122, 106, 88, 255), width=1)
+        # Janelinha alta com luz.
+        d.rectangle([self.w * 0.70, self.h * 0.20, self.w * 0.88, self.h * 0.38],
+                    fill=(214, 228, 238, 255), outline=(92, 78, 62, 255), width=4)
+        for f in (0.76, 0.82):
+            d.line([self.w * f, self.h * 0.20, self.w * f, self.h * 0.38],
+                   fill=(92, 78, 62, 255), width=3)
+        if sonho:
+            # Balão de sonho com estrelas/trigo: José interpreta, não adivinha.
+            cx, cy = self.w * 0.66, self.h * 0.34
+            for dx, dy, r in ((-0.10, 0.03, 0.075), (0, -0.02, 0.10),
+                              (0.10, 0.03, 0.075)):
+                d.ellipse([cx + self.w * dx - self.w * r, cy + self.h * dy - self.w * r,
+                           cx + self.w * dx + self.w * r, cy + self.h * dy + self.w * r],
+                          fill=(246, 244, 236, 255))
+            for dx, dy in ((-0.07, -0.03), (0.02, -0.06), (0.08, 0.01)):
+                sx, sy = cx + self.w * dx, cy + self.h * dy
+                d.polygon([(sx, sy - 13), (sx + 4, sy - 4), (sx + 13, sy),
+                           (sx + 4, sy + 4), (sx, sy + 13), (sx - 4, sy + 4),
+                           (sx - 13, sy), (sx - 4, sy - 4)],
+                          fill=(240, 196, 76, 255))
+            for dx in (-0.03, 0.04):
+                x = cx + self.w * dx
+                d.line([x, cy + self.h * 0.07, x, cy - self.h * 0.015],
+                       fill=(196, 156, 64, 255), width=3)
+                for i in range(3):
+                    y = cy - self.h * 0.005 + i * 10
+                    d.line([x, y, x - 9, y - 8], fill=(220, 178, 76, 255), width=3)
+                    d.line([x, y, x + 9, y - 8], fill=(220, 178, 76, 255), width=3)
+
+    def _desenhar_quarto_janela(self, d, t):
+        base = self.h * 0.865
+        d.rectangle([0, self.h * 0.10, self.w, base],
+                    fill=(214, 196, 170, 255))
+        for yy in range(int(self.h * 0.16), int(base), 54):
+            d.line([0, yy, self.w, yy], fill=(196, 176, 148, 255), width=1)
+        # Janela grande aberta para a luz do amanhecer.
+        x0, y0, x1, y1 = self.w * 0.52, self.h * 0.18, self.w * 0.92, self.h * 0.62
+        d.rectangle([x0, y0, x1, y1], fill=(246, 214, 150, 255),
+                    outline=(116, 88, 58, 255), width=6)
+        d.ellipse([x1 - self.w * 0.16, y0 + self.h * 0.05,
+                   x1 - self.w * 0.04, y0 + self.h * 0.05 + self.w * 0.12],
+                  fill=(255, 226, 132, 255))
+        d.polygon([(x0, y1), (x0 + self.w * 0.16, y1 - self.h * 0.14),
+                   (x0 + self.w * 0.30, y1)], fill=(150, 132, 118, 255))
+        d.line([(x0 + x1) / 2, y0, (x0 + x1) / 2, y1],
+               fill=(116, 88, 58, 255), width=4)
+        d.line([x0, (y0 + y1) / 2, x1, (y0 + y1) / 2],
+               fill=(116, 88, 58, 255), width=4)
+        for lado in (-1, 1):
+            cx = x0 if lado < 0 else x1
+            d.polygon([(cx, y0), (cx - lado * self.w * 0.07, y0),
+                       (cx - lado * self.w * 0.045, y1), (cx, y1)],
+                      fill=(150, 72, 82, 255))
+
+    def _desenhar_cova(self, d, t, final=False):
+        base = self.h * 0.865
+        d.rectangle([0, 0, self.w, base], fill=(92, 76, 62, 255))
+        # Abertura de luz no alto da cova.
+        d.polygon([(self.w * 0.58, 0), (self.w * 0.92, 0),
+                   (self.w * 0.78, self.h * 0.42), (self.w * 0.46, self.h * 0.42)],
+                  fill=(246, 220, 160, 255) if final else (196, 204, 214, 255))
+        # Paredes de pedra texturizadas dos dois lados.
+        for lado in (-1, 1):
+            x0 = 0 if lado < 0 else self.w * 0.78
+            x1 = self.w * 0.22 if lado < 0 else self.w
+            d.polygon([(x0, 0), (x1, 0), (x1 - lado * self.w * 0.05, base),
+                       (x0, base)], fill=(74, 60, 50, 255))
+            rnd = random.Random(31 + lado)
+            for _ in range(26):
+                x = rnd.uniform(min(x0, x1), max(x0, x1))
+                y = rnd.uniform(self.h * 0.08, base - 12)
+                r = rnd.uniform(7, 18)
+                d.ellipse([x - r, y - r * 0.6, x + r, y + r * 0.6],
+                          fill=(92, 76, 62, 255))
+        for yy in range(int(self.h * 0.18), int(base), 48):
+            d.line([0, yy, self.w * 0.20, yy], fill=(58, 46, 40, 255), width=2)
+            d.line([self.w * 0.80, yy, self.w, yy], fill=(58, 46, 40, 255), width=2)
+
+    def _desenhar_mesa(self, d, t, itens=("livro", "ferramentas")):
+        # Mesa de trabalho em escala: tampo na altura da cintura.
+        x0, x1, y = self.w * 0.48, self.w * 0.96, self.h * 0.72
+        d.rectangle([x0, y, x1, y + self.h * 0.035], fill=(150, 104, 62, 255))
+        for x in (x0 + 14, x1 - 14):
+            d.rectangle([x - 7, y, x + 7, self.h * 0.865],
+                        fill=(116, 80, 48, 255))
+        for f in (0.25, 0.5, 0.75):
+            d.line([x0 + (x1 - x0) * f, y, x0 + (x1 - x0) * f,
+                    y + self.h * 0.035], fill=(116, 80, 48, 255), width=1)
+        if "livro" in itens:
+            cx, cy = self.w * 0.68, y - self.h * 0.055
+            bw, bh = self.w * 0.15, self.h * 0.075
+            d.polygon([(cx - bw, cy - bh), (cx, cy - bh * 0.72),
+                       (cx, cy + bh), (cx - bw, cy + bh * 0.72)],
+                      fill=(248, 242, 228, 255), outline=(160, 146, 122, 255))
+            d.polygon([(cx + bw, cy - bh), (cx, cy - bh * 0.72),
+                       (cx, cy + bh), (cx + bw, cy + bh * 0.72)],
+                      fill=(236, 230, 214, 255), outline=(160, 146, 122, 255))
+            for i in range(3):
+                yy = cy - bh * 0.45 + i * bh * 0.42
+                d.line([cx - bw * 0.78, yy, cx - 8, yy + 4],
+                       fill=(130, 130, 140, 255), width=2)
+                d.line([cx + 8, yy + 4, cx + bw * 0.78, yy],
+                       fill=(130, 130, 140, 255), width=2)
+        if "ferramentas" in itens:
+            for i, cor in enumerate(((220, 84, 64), (64, 132, 196),
+                                     (240, 184, 64))):
+                x = self.w * (0.54 + i * 0.075)
+                d.rounded_rectangle([x - 13, y - 30, x + 13, y],
+                                    radius=5, fill=cor + (255,))
+                d.line([x, y - 30, x, y - 46], fill=(90, 90, 96, 255), width=4)
+        if "caixa" in itens:
+            x, bw, bh = self.w * 0.84, self.w * 0.10, self.h * 0.10
+            d.rectangle([x - bw, y - bh, x + bw, y], fill=(196, 150, 92, 255),
+                        outline=(146, 106, 62, 255), width=3)
+            d.line([x - bw, y - bh * 0.55, x + bw, y - bh * 0.55],
+                   fill=(146, 106, 62, 255), width=2)
+            d.line([x, y - bh, x, y], fill=(146, 106, 62, 255), width=2)
+        if "checklist" in itens:
+            x, y0 = self.w * 0.86, self.h * 0.24
+            d.rounded_rectangle([x - self.w * 0.11, y0, x + self.w * 0.11,
+                                 y0 + self.h * 0.30], radius=10,
+                                fill=(250, 250, 246, 255),
+                                outline=(150, 160, 170, 255), width=3)
+            for i in range(4):
+                yy = y0 + self.h * (0.055 + i * 0.058)
+                d.rectangle([x - self.w * 0.082, yy - 8, x - self.w * 0.082 + 16,
+                             yy + 8], outline=(90, 140, 110, 255), width=3)
+                if i < 3:
+                    d.line([(x - self.w * 0.082 + 2, yy),
+                            (x - self.w * 0.082 + 7, yy + 6),
+                            (x - self.w * 0.082 + 15, yy - 7)],
+                           fill=(64, 170, 96, 255), width=3)
+                d.line([x - self.w * 0.035, yy, x + self.w * 0.075, yy],
+                       fill=(150, 160, 170, 255), width=3)
+
+    def _desenhar_quadro(self, d, t, modo="ideia"):
+        x0, y0, x1, y1 = self.w * 0.50, self.h * 0.18, self.w * 0.96, self.h * 0.62
+        d.rounded_rectangle([x0, y0, x1, y1], radius=12,
+                            fill=(250, 252, 250, 255),
+                            outline=(110, 140, 160, 255), width=4)
+        if modo == "ideia":
+            cx, cy, r = (x0 + x1) / 2, (y0 + y1) / 2 - self.h * 0.03, self.w * 0.075
+            for ang in range(0, 360, 45):
+                rad = math.radians(ang + t * 12)
+                d.line([(cx + math.cos(rad) * r * 1.35, cy + math.sin(rad) * r * 1.35),
+                        (cx + math.cos(rad) * r * 1.85, cy + math.sin(rad) * r * 1.85)],
+                       fill=(240, 190, 64, 255), width=4)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r],
+                      fill=(255, 232, 132, 255), outline=(214, 168, 64, 255), width=3)
+            d.rectangle([cx - r * 0.42, cy + r * 0.82, cx + r * 0.42, cy + r * 1.28],
+                        fill=(120, 124, 134, 255))
+        elif modo == "puzzle":
+            cores = [(240, 140, 80), (80, 170, 220), (110, 200, 130),
+                     (240, 200, 90)]
+            for i, cor in enumerate(cores):
+                cx = x0 + (x1 - x0) * (0.28 + 0.44 * (i % 2))
+                cy = y0 + (y1 - y0) * (0.28 + 0.44 * (i // 2))
+                s = self.w * 0.085
+                d.rounded_rectangle([cx - s, cy - s, cx + s, cy + s],
+                                    radius=12, fill=cor + (255,))
+                d.ellipse([cx - s * 0.28, cy - s * 1.22, cx + s * 0.28,
+                           cy - s * 0.66], fill=cor + (255,))
+        else:
+            for i in range(4):
+                yy = y0 + (y1 - y0) * (0.20 + i * 0.19)
+                d.ellipse([x0 + 24, yy - 8, x0 + 40, yy + 8],
+                          fill=(64, 170, 96, 255))
+                d.line([x0 + 56, yy, x1 - 28 - i * 14, yy],
+                       fill=(130, 150, 165, 255), width=5)
+
+    def _desenhar_cozinha(self, d, t, modo="panela"):
+        # Armários, bancada e fogão: cozinha reconhecível e em escala.
+        d.rectangle([0, self.h * 0.12, self.w, self.h * 0.70],
+                    fill=(246, 226, 198, 255))
+        for i in range(4):
+            x0 = self.w * (0.04 + i * 0.24)
+            d.rounded_rectangle([x0, self.h * 0.16, x0 + self.w * 0.20,
+                                 self.h * 0.38], radius=8,
+                                fill=(214, 172, 124, 255),
+                                outline=(170, 128, 86, 255), width=3)
+            d.line([x0 + self.w * 0.10, self.h * 0.16,
+                    x0 + self.w * 0.10, self.h * 0.38],
+                   fill=(170, 128, 86, 255), width=2)
+        y = self.h * 0.72
+        d.rectangle([self.w * 0.42, y, self.w * 0.98, y + self.h * 0.035],
+                    fill=(150, 104, 62, 255))
+        d.rectangle([self.w * 0.44, y + self.h * 0.035, self.w * 0.96,
+                     self.h * 0.865], fill=(196, 156, 108, 255))
+        for f in (0.56, 0.72, 0.88):
+            d.line([self.w * f, y + self.h * 0.035, self.w * f, self.h * 0.865],
+                   fill=(164, 124, 82, 255), width=2)
+        if modo == "ingredientes":
+            for i, cor in enumerate(((220, 76, 60), (240, 184, 64),
+                                     (104, 178, 92), (246, 240, 226))):
+                x = self.w * (0.54 + i * 0.115)
+                d.pieslice([x - 30, y - 30, x + 30, y + 12], 0, 180,
+                           fill=(120, 130, 142, 255))
+                d.ellipse([x - 24, y - 42, x + 24, y - 18], fill=cor + (255,))
+        elif modo == "preparo":
+            x = self.w * 0.70
+            d.rounded_rectangle([x - self.w * 0.16, y - 16, x + self.w * 0.16, y],
+                                radius=6, fill=(220, 188, 138, 255))
+            for i, cor in enumerate(((220, 76, 60), (104, 178, 92),
+                                     (240, 184, 64))):
+                cx = x - self.w * 0.09 + i * self.w * 0.09
+                d.ellipse([cx - 17, y - 42, cx + 17, y - 14], fill=cor + (255,))
+            d.polygon([(x + self.w * 0.10, y - 54), (x + self.w * 0.20, y - 34),
+                       (x + self.w * 0.10, y - 28)], fill=(196, 202, 210, 255))
+        elif modo == "pronto":
+            x = self.w * 0.70
+            d.ellipse([x - self.w * 0.19, y - 34, x + self.w * 0.19, y + 8],
+                      fill=(250, 250, 246, 255), outline=(180, 186, 194, 255), width=3)
+            d.ellipse([x - self.w * 0.13, y - 52, x + self.w * 0.13, y - 12],
+                      fill=(226, 150, 72, 255))
+            for dx, cor in ((-0.06, (220, 76, 60)), (0, (104, 178, 92)),
+                            (0.06, (240, 184, 64))):
+                d.ellipse([x + self.w * dx - 13, y - 58, x + self.w * dx + 13,
+                           y - 34], fill=cor + (255,))
+            for i in range(3):
+                prog = (t * 0.55 + i / 3) % 1.0
+                sx = x + (i - 1) * self.w * 0.06
+                sy = y - 62 - prog * self.h * 0.10
+                d.arc([sx - 12, sy - 22, sx + 12, sy + 18], 270, 90,
+                      fill=(255, 255, 255, 255), width=3)
+        else:
+            x = self.w * 0.70
+            bw, bh = self.w * 0.17, self.h * 0.085
+            d.rectangle([x - bw, y - bh, x + bw, y], fill=(62, 64, 74, 255))
+            d.ellipse([x - bw, y - bh - 13, x + bw, y - bh + 13],
+                      fill=(96, 100, 112, 255))
+            d.ellipse([x - bw * 0.82, y - bh - 9, x + bw * 0.82, y - bh + 9],
+                      fill=(226, 150, 72, 255))
+            for lado in (-1, 1):
+                d.line([(x + lado * bw, y - bh * 0.65),
+                        (x + lado * (bw + 24), y - bh * 0.65)],
+                       fill=(62, 64, 74, 255), width=7)
+            for i in range(3):
+                prog = (t * 0.55 + i / 3) % 1.0
+                sx = x + (i - 1) * self.w * 0.07 + math.sin(t * 3 + i * 2) * 5
+                sy = y - bh - 24 - prog * self.h * 0.13
+                r = 8 + prog * 14
+                d.arc([sx - r, sy - r, sx + r, sy + r], 270, 90,
+                      fill=(255, 255, 255, 255), width=3)
+
+    def _desenhar_estudio(self, d, t, modo="noticia"):
+        if modo == "gameplay":
+            # Monitor grande com o jogo, mesa e luz neon.
+            x0, y0, x1, y1 = self.w * 0.38, self.h * 0.15, self.w * 0.98, self.h * 0.54
+            d.rounded_rectangle([x0, y0, x1, y1], radius=14,
+                                fill=(24, 18, 52, 255),
+                                outline=(120, 255, 220, 255), width=4)
+            d.polygon([(x0 + 18, y1 - 18), (x0 + self.w * 0.16, y0 + self.h * 0.18),
+                       (x0 + self.w * 0.28, y1 - 18)], fill=(64, 44, 110, 255))
+            d.polygon([(x0 + self.w * 0.22, y1 - 18),
+                       (x0 + self.w * 0.38, y0 + self.h * 0.12),
+                       (x1 - 18, y1 - 18)], fill=(52, 36, 96, 255))
+            # Personagem do jogo correndo na tela.
+            gx = x0 + (x1 - x0) * (0.30 + 0.38 * ((t * 0.16) % 1.0))
+            gy = y1 - self.h * 0.10
+            d.ellipse([gx - 13, gy - 62, gx + 13, gy - 36],
+                      fill=(255, 220, 120, 255))
+            d.line([(gx, gy - 36), (gx, gy - 8)], fill=(120, 255, 220, 255), width=7)
+            d.line([(gx, gy - 8), (gx - 16, gy + 14)], fill=(120, 255, 220, 255), width=6)
+            d.line([(gx, gy - 8), (gx + 16, gy + 14)], fill=(120, 255, 220, 255), width=6)
+            for i, cor in enumerate(((255, 220, 60), (80, 200, 255),
+                                     (80, 255, 120))):
+                d.ellipse([x0 + 18 + i * 28, y0 + 16, x0 + 38 + i * 28, y0 + 36],
+                          fill=cor + (255,))
+            d.rectangle([self.w * 0.42, self.h * 0.72, self.w * 0.98,
+                         self.h * 0.755], fill=(54, 38, 78, 255))
+            for x in (0.48, 0.92):
+                d.rectangle([self.w * x - 7, self.h * 0.72, self.w * x + 7,
+                             self.h * 0.865], fill=(42, 30, 64, 255))
+            return
+        # Estúdio de notícia: telão com cidade e bancada.
+        x0, y0, x1, y1 = self.w * 0.44, self.h * 0.15, self.w * 0.97, self.h * 0.58
+        d.rounded_rectangle([x0, y0, x1, y1], radius=12,
+                            fill=(22, 48, 96, 255),
+                            outline=(120, 190, 240, 255), width=4)
+        rnd = random.Random(12)
+        x = x0 + 10
+        while x < x1 - 18:
+            bw = rnd.randint(24, 48)
+            bh = rnd.randint(int(self.h * 0.12), int(self.h * 0.30))
+            d.rectangle([x, y1 - bh, x + bw, y1], fill=(34, 72, 128, 255))
+            for wy in range(int(y1 - bh + 10), int(y1 - 8), 18):
+                for wx in range(int(x + 6), int(x + bw - 6), 13):
+                    if rnd.random() < 0.55:
+                        d.rectangle([wx, wy, wx + 5, wy + 7],
+                                    fill=(255, 220, 120, 255))
+            x += bw + 6
+        d.rectangle([x0, y1 - self.h * 0.055, x1, y1], fill=(196, 48, 58, 255))
+        for i in range(5):
+            xx = x0 + 18 + i * (x1 - x0) / 5
+            d.line([xx, y1 - self.h * 0.028, xx + (x1 - x0) / 8,
+                    y1 - self.h * 0.028], fill=(255, 255, 255, 255), width=4)
+        d.polygon([(self.w * 0.40, self.h * 0.86), (self.w * 0.58, self.h * 0.70),
+                   (self.w * 0.98, self.h * 0.70), (self.w * 0.98, self.h * 0.86)],
+                  fill=(34, 58, 104, 255))
+
+    def _desenhar_cenario_atras(self, d, t, duracao):
+        """Cenário/props atrás do elenco, conforme o trecho narrado."""
+        chave = self.chave_cena
+        if chave.startswith("contador_"):
+            self._desenhar_cenario_contador(d, t)
+            return
+        base = self.h * 0.865
+        if self.barco:
+            if chave == "jonas_navio":
+                # Porto: cais, postes e caixas atrás do navio.
+                d.rectangle([0, self.h * 0.70, self.w * 0.30, self.h * 0.76],
+                            fill=(132, 96, 58, 255))
+                for x in (0.05, 0.16, 0.27):
+                    d.rectangle([self.w * x, self.h * 0.76,
+                                 self.w * x + 12, self.h * 0.86],
+                                fill=(104, 74, 44, 255))
+                for i, cor in enumerate(((196, 150, 92), (166, 118, 66),
+                                         (214, 172, 112))):
+                    x, y = self.w * (0.07 + i * 0.075), self.h * 0.70
+                    s = self.w * 0.052
+                    d.rectangle([x - s, y - s * 1.5, x + s, y],
+                                fill=cor + (255,), outline=(120, 86, 50, 255), width=2)
+            self._desenhar_navio(d, t, parte="tras")
+            return
+        if chave in {"noe_construcao", "noe_animais"}:
+            self._desenhar_arca(d, t, "construcao" if chave == "noe_construcao" else "animais")
+            return
+        if chave == "noe_diluvio":
+            self._desenhar_arca(d, t, "diluvio")
+            return
+        if chave == "noe_pomba":
+            self._desenhar_arco_iris(d, t, forte=False)
+            self._desenhar_arca(d, t, "pomba")
+            return
+        if chave == "noe_arcoiris":
+            self._desenhar_arco_iris(d, t, forte=True)
+            self._desenhar_arca(d, t, "fundo")
+            return
+        if chave == "noe_inicio":
+            # Fundação e pilhas de madeira da arca que vai ser construída.
+            for i in range(5):
+                x = self.w * (0.52 + i * 0.085)
+                d.line([x, base, x, base - self.h * 0.20],
+                       fill=(116, 80, 46, 255), width=6)
+            d.line([self.w * 0.50, base - self.h * 0.20,
+                    self.w * 0.90, base - self.h * 0.20],
+                   fill=(116, 80, 46, 255), width=6)
+            for i in range(4):
+                y = base - i * 13
+                d.rounded_rectangle([self.w * 0.56, y - 11, self.w * 0.88, y],
+                                    radius=5, fill=(172, 126, 74, 255),
+                                    outline=(120, 86, 50, 255), width=2)
+            return
+        if chave in {"davi_golias", "davi_medo", "davi_acampamento"}:
+            self._desenhar_tenda(d, 0.16, 0.865, 0.92)
+            self._desenhar_tenda(d, 0.50, 0.845, 0.72, (178, 148, 106))
+            self._desenhar_tenda(d, 0.86, 0.865, 0.88)
+            # Fogueira do acampamento.
+            cx, cy = self.w * 0.50, self.h * 0.885
+            for i, (larg, alt, cor) in enumerate(((0.045, 0.10, (255, 122, 20)),
+                                                  (0.030, 0.075, (255, 176, 32)),
+                                                  (0.017, 0.048, (255, 226, 92)))):
+                tremor = math.sin(t * (7 + i * 2)) * self.w * 0.006
+                d.polygon([(cx - self.w * larg, cy),
+                           (cx + tremor, cy - self.h * alt),
+                           (cx + self.w * larg, cy)], fill=cor + (255,))
+            d.line([cx - self.w * 0.055, cy + 3, cx + self.w * 0.055, cy - 2],
+                   fill=(74, 48, 28, 255), width=6)
+            return
+        if chave == "davi_riacho":
+            # Riacho atravessando a frente, pedras lisas e armadura de Saul.
+            d.polygon([(0, self.h * 0.80), (self.w, self.h * 0.74),
+                       (self.w, self.h * 0.94), (0, self.h * 0.99)],
+                      fill=(46, 122, 178, 255))
+            for i in range(6):
+                y = self.h * (0.79 + i * 0.026)
+                desloc = (t * 26 + i * 37) % 92
+                for x in range(-92, self.w + 92, 92):
+                    d.arc([x + desloc, y, x + desloc + 48, y + 11], 200, 340,
+                          fill=(190, 226, 250, 255), width=2)
+            for x, y, r in ((0.30, 0.875, 17), (0.42, 0.895, 13),
+                            (0.55, 0.865, 15), (0.66, 0.90, 12)):
+                d.ellipse([self.w * x - r, self.h * y - r * 0.55,
+                           self.w * x + r, self.h * y + r * 0.55],
+                          fill=(150, 148, 140, 255), outline=(104, 102, 96, 255))
+            # Armadura grande demais encostada numa pedra.
+            ax, ay = self.w * 0.76, self.h * 0.865
+            d.rounded_rectangle([ax - self.w * 0.075, ay - self.h * 0.20,
+                                 ax + self.w * 0.075, ay - self.h * 0.035],
+                                radius=16, fill=(150, 154, 164, 255),
+                                outline=(96, 100, 112, 255), width=3)
+            for i in range(4):
+                y = ay - self.h * (0.16 - i * 0.035)
+                d.line([ax - self.w * 0.065, y, ax + self.w * 0.065, y],
+                       fill=(112, 116, 128, 255), width=2)
+            d.pieslice([ax - self.w * 0.065, ay - self.h * 0.30,
+                        ax + self.w * 0.065, ay - self.h * 0.16],
+                       180, 360, fill=(164, 168, 178, 255),
+                       outline=(96, 100, 112, 255), width=3)
+            d.rectangle([ax - self.w * 0.045, ay - self.h * 0.215,
+                         ax + self.w * 0.045, ay - self.h * 0.20],
+                        fill=(52, 56, 68, 255))
+            for lado in (-1, 1):
+                d.ellipse([ax + lado * self.w * 0.075 - self.w * 0.035,
+                           ay - self.h * 0.215,
+                           ax + lado * self.w * 0.075 + self.w * 0.035,
+                           ay - self.h * 0.155],
+                          fill=(140, 146, 158, 255),
+                          outline=(96, 100, 112, 255), width=3)
+            # Escudo encostado ao lado.
+            sx = ax + self.w * 0.145
+            d.polygon([(sx - self.w * 0.055, ay - self.h * 0.16),
+                       (sx + self.w * 0.055, ay - self.h * 0.16),
+                       (sx + self.w * 0.045, ay - self.h * 0.05),
+                       (sx, ay - self.h * 0.005),
+                       (sx - self.w * 0.045, ay - self.h * 0.05)],
+                      fill=(150, 104, 72, 255),
+                      outline=(96, 66, 42, 255), width=3)
+            d.ellipse([sx - 8, ay - self.h * 0.115, sx + 8,
+                       ay - self.h * 0.085], fill=(196, 164, 96, 255))
+            return
+        if chave == "moises_escravidao":
+            # Obra egípcia: blocos, andaime e tijolos.
+            for i in range(4):
+                x = self.w * (0.08 + i * 0.20)
+                d.rectangle([x, self.h * 0.72, x + self.w * 0.16, self.h * 0.865],
+                            fill=(196, 158, 104, 255),
+                            outline=(156, 120, 76, 255), width=2)
+                d.line([x, self.h * 0.79, x + self.w * 0.16, self.h * 0.79],
+                       fill=(156, 120, 76, 255), width=2)
+            for x in (0.16, 0.48, 0.80):
+                d.line([self.w * x, self.h * 0.865, self.w * x, self.h * 0.48],
+                       fill=(116, 80, 46, 255), width=5)
+            d.line([self.w * 0.08, self.h * 0.50, self.w * 0.90, self.h * 0.50],
+                   fill=(116, 80, 46, 255), width=5)
+            return
+        if chave == "moises_sarca":
+            # Sarça: galhos com folhas e chamas que não consomem o arbusto.
+            cx, cy = self.w * 0.70, self.h * 0.865
+            for ang in range(-70, 75, 18):
+                rad = math.radians(ang - 90)
+                fim = (cx + math.cos(rad) * self.w * 0.20,
+                       cy + math.sin(rad) * self.h * 0.34)
+                d.line([(cx, cy), fim], fill=(92, 64, 40, 255), width=5)
+                for f in (0.45, 0.7, 0.92):
+                    lx = cx + (fim[0] - cx) * f
+                    ly = cy + (fim[1] - cy) * f
+                    d.ellipse([lx - 15, ly - 10, lx + 15, ly + 10],
+                              fill=(72, 142, 72, 255))
+            for i, (larg, alt, cor) in enumerate(((0.13, 0.34, (255, 122, 20)),
+                                                  (0.09, 0.27, (255, 176, 32)),
+                                                  (0.05, 0.19, (255, 226, 92)))):
+                tremor = math.sin(t * (6 + i * 2)) * self.w * 0.012
+                d.polygon([(cx - self.w * larg, cy),
+                           (cx + tremor, cy - self.h * alt),
+                           (cx + self.w * larg, cy)], fill=cor + (235,))
+            return
+        if chave in {"moises_palacio", "daniel_palacio"}:
+            self._desenhar_palacio(d, t)
+            if chave == "daniel_palacio":
+                # Grade da cova ao fundo, para onde a lei mandaria Daniel.
+                x0, y0 = self.w * 0.06, self.h * 0.50
+                d.rectangle([x0, y0, x0 + self.w * 0.20, self.h * 0.865],
+                            fill=(74, 60, 50, 255))
+                for i in range(5):
+                    x = x0 + self.w * (0.025 + i * 0.038)
+                    d.line([x, y0, x, self.h * 0.865],
+                           fill=(42, 36, 32, 255), width=5)
+            return
+        if self.mar_aberto:
+            # Paredes de água dos dois lados do caminho seco.
+            for lado in (-1, 1):
+                x0 = 0 if lado < 0 else self.w * 0.74
+                x1 = self.w * 0.26 if lado < 0 else self.w
+                pontos = [(x0, self.h), (x0, self.h * 0.34)]
+                for i in range(7):
+                    x = x0 + (x1 - x0) * i / 6
+                    y = self.h * (0.34 + 0.035 * math.sin(t * 2.2 + i * 1.4 + lado))
+                    pontos.append((x, y))
+                pontos += [(x1, self.h)]
+                d.polygon(pontos, fill=self.cor_agua + (255,))
+                for i in range(6):
+                    y = self.h * (0.46 + i * 0.085)
+                    d.line([x0 + 8, y, x1 - 8, y + math.sin(t * 3 + i) * 4],
+                           fill=self.cor_agua_clara + (255,), width=3)
+                # Espuma na crista.
+                for i in range(6):
+                    x = x0 + (x1 - x0) * (i + 0.5) / 6
+                    y = self.h * 0.345 + math.sin(t * 2.6 + i * 1.5) * 6
+                    d.ellipse([x - 20, y - 10, x + 20, y + 12],
+                              fill=(220, 240, 252, 255))
+            return
+        if chave in {"jose_prisao", "jose_sonho"}:
+            self._desenhar_prisao(d, t, sonho=chave == "jose_sonho")
+            return
+        if chave == "jose_egito":
+            # Celeiros e sacos de trigo do Egito.
+            for i, x in enumerate((0.58, 0.78)):
+                d.rectangle([self.w * x, self.h * 0.42,
+                             self.w * (x + 0.17), self.h * 0.865],
+                            fill=(206, 172, 116, 255),
+                            outline=(160, 126, 82, 255), width=3)
+                d.polygon([(self.w * x - 8, self.h * 0.42),
+                           (self.w * (x + 0.085), self.h * 0.32),
+                           (self.w * (x + 0.17) + 8, self.h * 0.42)],
+                          fill=(164, 122, 74, 255))
+                for yy in range(int(self.h * 0.48), int(self.h * 0.84), 34):
+                    d.line([self.w * x + 5, yy, self.w * (x + 0.17) - 5, yy],
+                           fill=(176, 142, 94, 255), width=1)
+            for x in (0.50, 0.70, 0.90):
+                d.ellipse([self.w * x - 28, self.h * 0.79,
+                           self.w * x + 28, self.h * 0.875],
+                          fill=(216, 188, 132, 255), outline=(164, 134, 88, 255))
+            return
+        if chave == "daniel_oracao":
+            self._desenhar_quarto_janela(d, t)
+            return
+        if chave in {"daniel_cova", "daniel_final"}:
+            self._desenhar_cova(d, t, final=chave == "daniel_final")
+            return
+        if chave == "jaco_fuga":
+            # A tenda fica para trás enquanto Jacó foge pelo deserto.
+            self._desenhar_tenda(
+                d, 0.18 - self._desloc / max(1.0, self._w_base),
+                0.865, 1.10, (150, 116, 78))
+            return
+        if chave == "jaco_escada":
+            # Escada da terra ao céu, com degraus e luz no topo.
+            x0, y0 = self.w * 0.42, self.h * 0.865
+            x1, y1 = self.w * 0.86, self.h * 0.10
+            for desloc in (-22, 22):
+                d.line([(x0 + desloc, y0), (x1 + desloc, y1)],
+                       fill=(238, 220, 170, 255), width=6)
+            for i in range(11):
+                f = i / 10
+                cx = x0 + (x1 - x0) * f
+                cy = y0 + (y1 - y0) * f
+                d.line([(cx - 24, cy), (cx + 24, cy)],
+                       fill=(238, 220, 170, 255), width=4)
+            d.ellipse([x1 - 54, y1 - 42, x1 + 54, y1 + 42],
+                      fill=(255, 240, 190, 255))
+            # Pedra de travesseiro.
+            d.ellipse([self.w * 0.24, self.h * 0.825,
+                       self.w * 0.40, self.h * 0.875],
+                      fill=(150, 148, 140, 255), outline=(104, 102, 96, 255))
+            return
+        if chave == "jaco_betel":
+            # Altar de pedras de Betel.
+            cx = self.w * 0.68
+            for i, (larg, y) in enumerate(((0.30, 0.865), (0.24, 0.800),
+                                           (0.18, 0.738))):
+                d.rounded_rectangle([cx - self.w * larg / 2, self.h * y - 34,
+                                     cx + self.w * larg / 2, self.h * y],
+                                    radius=9, fill=(150, 146, 138, 255),
+                                    outline=(104, 100, 94, 255), width=2)
+            d.line([cx, self.h * 0.72, cx, self.h * 0.60],
+                   fill=(255, 226, 140, 255), width=5)
+            return
+        if chave in {"jaco_caravana", "jaco_luta", "jose_caravana"}:
+            # Rio/faixa de água no caminho da caravana e na luta do Jaboque.
+            if chave != "jose_caravana":
+                d.polygon([(0, self.h * 0.82), (self.w, self.h * 0.78),
+                           (self.w, self.h * 0.94), (0, self.h * 0.98)],
+                          fill=(54, 138, 196, 255))
+                for i in range(4):
+                    y = self.h * (0.82 + i * 0.032)
+                    desloc = (t * 24 + i * 41) % 92
+                    for x in range(-92, self.w + 92, 92):
+                        d.arc([x + desloc, y, x + desloc + 48, y + 11],
+                              200, 340, fill=(190, 226, 250, 255), width=2)
+            # Props do deserto passando: a caravana atravessa o lugar.
+            self._props_deserto(d)
+            return
+        if chave == "jaco_familia":
+            self._desenhar_tenda(d, 0.16, 0.865, 0.92)
+            return
+        if chave == "historia_encruzilhada":
+            # Placa de encruzilhada com duas direções.
+            x, base = self.w * 0.68, self.h * 0.865
+            d.line([x, base, x, self.h * 0.46], fill=(116, 80, 46, 255), width=8)
+            d.polygon([(x, self.h * 0.50), (x + self.w * 0.24, self.h * 0.50),
+                       (x + self.w * 0.30, self.h * 0.545),
+                       (x + self.w * 0.24, self.h * 0.59), (x, self.h * 0.59)],
+                      fill=(196, 150, 92, 255))
+            d.polygon([(x, self.h * 0.62), (x - self.w * 0.24, self.h * 0.62),
+                       (x - self.w * 0.30, self.h * 0.665),
+                       (x - self.w * 0.24, self.h * 0.71), (x, self.h * 0.71)],
+                      fill=(172, 128, 78, 255))
+            return
+        if chave in {"terror_corredor", "terror_relogio", "terror_nota"}:
+            base = self.h * 0.865
+            d.rectangle([0, self.h * 0.08, self.w, base],
+                        fill=(34, 30, 46, 255))
+            # Porta entreaberta com sombra.
+            x0, y0, x1 = self.w * 0.62, self.h * 0.24, self.w * 0.88
+            d.rectangle([x0, y0, x1, base], fill=(18, 15, 28, 255),
+                        outline=(72, 58, 48, 255), width=5)
+            abertura = 0.035 + 0.018 * (0.5 + 0.5 * math.sin(t * 0.9))
+            d.polygon([(x0, y0), (x0 + self.w * abertura, y0 + self.h * 0.025),
+                       (x0 + self.w * abertura, base), (x0, base)],
+                      fill=(255, 220, 150, 255))
+            # Silhueta imóvel na fresta.
+            sx = x0 + self.w * 0.055
+            d.ellipse([sx - 16, self.h * 0.40, sx + 16, self.h * 0.40 + 32],
+                      fill=(8, 7, 14, 255))
+            d.polygon([(sx - 20, base), (sx - 12, self.h * 0.47),
+                       (sx + 12, self.h * 0.47), (sx + 20, base)],
+                      fill=(8, 7, 14, 255))
+            if chave == "terror_relogio":
+                cx, cy, r = self.w * 0.30, self.h * 0.30, self.w * 0.11
+                d.ellipse([cx - r, cy - r, cx + r, cy + r],
+                          fill=(238, 234, 224, 255),
+                          outline=(72, 58, 48, 255), width=5)
+                for ang in range(0, 360, 30):
+                    rad = math.radians(ang)
+                    d.line([(cx + math.cos(rad) * r * 0.82,
+                             cy + math.sin(rad) * r * 0.82),
+                            (cx + math.cos(rad) * r * 0.94,
+                             cy + math.sin(rad) * r * 0.94)],
+                           fill=(52, 46, 42, 255), width=3)
+                d.line([(cx, cy), (cx + r * 0.62, cy)], fill=(34, 30, 34, 255), width=5)
+                d.line([(cx, cy), (cx, cy - r * 0.78)], fill=(34, 30, 34, 255), width=4)
+            if chave == "terror_nota":
+                # Bilhete no chão, grande o bastante para ser o foco da cena.
+                cx, cy = self.w * 0.62, self.h * 0.86
+                d.polygon([(cx - self.w * 0.14, cy), (cx + self.w * 0.12, cy - self.h * 0.025),
+                           (cx + self.w * 0.16, cy + self.h * 0.035),
+                           (cx - self.w * 0.10, cy + self.h * 0.045)],
+                          fill=(242, 238, 226, 255), outline=(170, 162, 148, 255))
+                for i in range(3):
+                    y = cy + self.h * (0.002 + i * 0.014)
+                    d.line([cx - self.w * 0.09, y, cx + self.w * 0.10, y - 3],
+                           fill=(92, 72, 72, 255), width=3)
+                d.ellipse([self.w * 0.24, self.h * 0.84, self.w * 0.38,
+                           self.h * 0.885], fill=(20, 18, 28, 255))
+            return
+        if chave in {"propaganda_palco", "propaganda_produto",
+                     "propaganda_beneficios", "propaganda_clientes",
+                     "propaganda_oferta", "propaganda_final"}:
+            # Palco com pedestal e produto/caixa em destaque.
+            d.ellipse([self.w * 0.08, self.h * 0.78, self.w * 0.92,
+                       self.h * 0.92], fill=(82, 34, 104, 255))
+            x, y = self.w * 0.72, self.h * 0.72
+            d.polygon([(x - self.w * 0.10, y), (x + self.w * 0.10, y),
+                       (x + self.w * 0.075, self.h * 0.865),
+                       (x - self.w * 0.075, self.h * 0.865)],
+                      fill=(92, 52, 128, 255))
+            bw, bh = self.w * 0.105, self.h * 0.14
+            d.rounded_rectangle([x - bw, y - bh, x + bw, y], radius=10,
+                                fill=(255, 196, 64, 255),
+                                outline=(196, 140, 36, 255), width=3)
+            d.rectangle([x - bw, y - bh * 0.62, x + bw, y - bh * 0.38],
+                        fill=(255, 92, 60, 255))
+            d.ellipse([x - 24, y - bh * 0.88, x + 24, y - bh * 0.88 + 48],
+                      fill=(255, 255, 255, 255))
+            d.polygon([(x, y - bh * 0.98), (x + 8, y - bh * 0.80),
+                       (x + 26, y - bh * 0.78), (x + 11, y - bh * 0.66),
+                       (x + 16, y - bh * 0.48), (x, y - bh * 0.58),
+                       (x - 16, y - bh * 0.48), (x - 11, y - bh * 0.66),
+                       (x - 26, y - bh * 0.78), (x - 8, y - bh * 0.80)],
+                      fill=(255, 176, 32, 255))
+            if chave == "propaganda_beneficios":
+                for i in range(3):
+                    cx, cy = self.w * (0.58 + i * 0.15), self.h * 0.30
+                    d.ellipse([cx - 27, cy - 27, cx + 27, cy + 27],
+                              fill=(72, 190, 110, 255))
+                    d.line([(cx - 14, cy), (cx - 4, cy + 11), (cx + 16, cy - 13)],
+                           fill=(255, 255, 255, 255), width=6, joint="curve")
+            if chave == "propaganda_oferta":
+                cx, cy = self.w * 0.78, self.h * 0.30
+                d.polygon([(cx - self.w * 0.13, cy - self.h * 0.055),
+                           (cx + self.w * 0.10, cy - self.h * 0.055),
+                           (cx + self.w * 0.16, cy),
+                           (cx + self.w * 0.10, cy + self.h * 0.055),
+                           (cx - self.w * 0.13, cy + self.h * 0.055)],
+                          fill=(220, 64, 64, 255))
+                d.ellipse([cx - self.w * 0.095, cy - 9, cx - self.w * 0.095 + 18,
+                           cy + 9], fill=(255, 255, 255, 255))
+                for i in range(3):
+                    xx = cx - self.w * 0.035 + i * self.w * 0.045
+                    d.line([xx, cy, xx + self.w * 0.028, cy],
+                           fill=(255, 255, 255, 255), width=6)
+            return
+        if chave.startswith("tutorial_"):
+            itens = {"tutorial_mesa": ("livro", "ferramentas"),
+                     "tutorial_materiais": ("ferramentas", "caixa", "checklist"),
+                     "tutorial_passo1": ("livro",),
+                     "tutorial_passo2": ("ferramentas", "caixa"),
+                     "tutorial_passo3": ("caixa", "ferramentas"),
+                     "tutorial_dica": ("livro", "checklist"),
+                     "tutorial_final": ("caixa",)}.get(chave, ("livro",))
+            self._desenhar_mesa(d, t, itens)
+            return
+        if chave.startswith("explicacao_"):
+            modo = {"explicacao_quadro": "ideia", "explicacao_ideia": "ideia",
+                    "explicacao_detalhes": "puzzle",
+                    "explicacao_resumo": "resumo"}.get(chave)
+            if modo:
+                self._desenhar_quadro(d, t, modo)
+                return
+            # explicacao_exemplo cai para a rua com prédios/props abaixo.
+        if chave.startswith("receita_"):
+            modo = {"receita_ingredientes": "ingredientes",
+                    "receita_preparo": "preparo", "receita_panela": "panela",
+                    "receita_dica": "pronto", "receita_pronto": "pronto"}.get(
+                        chave, "panela")
+            self._desenhar_cozinha(d, t, modo)
+            return
+        if chave == "noticia_estudio":
+            self._desenhar_estudio(d, t, "noticia")
+            return
+        if chave == "noticia_contexto":
+            # Jornal/arquivo grande ao fundo.
+            x, y = self.w * 0.70, self.h * 0.48
+            bw, bh = self.w * 0.20, self.h * 0.24
+            d.rectangle([x - bw, y - bh, x + bw, y + bh],
+                        fill=(246, 244, 238, 255), outline=(150, 156, 164, 255), width=3)
+            d.rectangle([x - bw + 16, y - bh + 16, x + bw - 16, y - bh * 0.42],
+                        fill=(70, 96, 140, 255))
+            for i in range(5):
+                yy = y - bh * 0.20 + i * bh * 0.24
+                d.line([x - bw + 18, yy, x + bw - 18 - (i % 2) * 34, yy],
+                       fill=(130, 140, 150, 255), width=4)
+            return
+        if chave.startswith("gameplay_"):
+            self._desenhar_estudio(d, t, "gameplay")
+            if chave == "gameplay_final":
+                # Troféu da dica final/vitória.
+                cx, cy = self.w * 0.82, self.h * 0.66
+                d.polygon([(cx - 38, cy - 54), (cx + 38, cy - 54),
+                           (cx + 26, cy + 8), (cx - 26, cy + 8)],
+                          fill=(255, 200, 64, 255), outline=(190, 140, 36, 255))
+                for lado in (-1, 1):
+                    d.arc([cx + lado * 38 - 24, cy - 50, cx + lado * 38 + 24,
+                           cy - 2], 270 if lado < 0 else 90,
+                          90 if lado < 0 else 270, fill=(255, 200, 64, 255), width=7)
+                d.rectangle([cx - 9, cy + 8, cx + 9, cy + 34],
+                            fill=(190, 140, 36, 255))
+                d.rectangle([cx - 34, cy + 34, cx + 34, cy + 48],
+                            fill=(120, 84, 44, 255))
+            return
+        if chave == "comedia_bagunca":
+            # Caixas caindo e bagunça no chão.
+            for i, cor in enumerate(((240, 184, 64), (96, 170, 220),
+                                     (240, 116, 96))):
+                x = self.w * (0.62 + i * 0.13)
+                y = self.h * (0.34 + i * 0.10) + math.sin(t * 3 + i) * 7
+                s = self.w * 0.055
+                d.rounded_rectangle([x - s, y - s, x + s, y + s], radius=7,
+                                    fill=cor + (255,))
+            for x in (0.58, 0.72, 0.86):
+                d.ellipse([self.w * x - 30, self.h * 0.84,
+                           self.w * x + 30, self.h * 0.885],
+                          fill=(196, 150, 92, 255))
+            return
+        if self.cidade and self.exterior:
+            # Cidade moderna: prédios com volume + props da rua passando.
+            self._rua_predios(d)
+            self._props_rua(d)
+            return
+        if self.cidade_antiga and self.exterior:
+            # Cidade antiga: casas de pedra com volume, palmeiras e bancas.
+            self._rua_predios(d, antigo=True)
+            self._props_rua(d, antigo=True)
+            return
+        if self.campo and chave not in {
+                "davi_golias", "davi_medo", "davi_acampamento",
+                "davi_confronto", "davi_vitoria", "davi_riacho",
+                "noe_inicio", "noe_construcao", "noe_animais"}:
+            self._props_campo(d)
+        if self.deserto and chave not in {"moises_escravidao"}:
+            self._props_deserto(d)
+        if self.arca:
+            self._desenhar_arca(d, t, "construcao")
+        elif self.chave_cena == "generica" and _tem(self.busca, "casa"):
+            self._desenhar_tenda(d, 0.72, 0.865, 1.15, (214, 196, 170))
+
+    def _desenhar_cenario_frente(self, d, t, duracao):
+        """Elementos na frente do elenco: casco, grades, pedra da funda."""
+        chave = self.chave_cena
+        if self.barco:
+            self._desenhar_navio(d, t, parte="frente")
+        if chave in {"jose_prisao", "jose_sonho"}:
+            # Grades na frente de José (ele está preso de verdade).
+            for i in range(9):
+                x = self.w * (0.08 + i * 0.055)
+                d.line([x, self.h * 0.30, x, self.h * 0.865],
+                       fill=(52, 50, 56, 255), width=6)
+            for y in (0.34, 0.58, 0.82):
+                d.line([self.w * 0.06, self.h * y, self.w * 0.54, self.h * y],
+                       fill=(52, 50, 56, 255), width=5)
+        if chave == "davi_confronto":
+            # Pedra voando da funda de Davi até a testa de Golias.
+            prog = min(1.0, max(0.0, t / max(0.1, duracao)))
+            if prog > 0.42:
+                f = min(1.0, (prog - 0.42) / 0.42)
+                x = self.w * (0.36 + 0.34 * f)
+                y = self.h * (0.48 - 0.20 * math.sin(f * math.pi))
+                r = max(5.0, self.w * 0.016)
+                d.ellipse([x - r, y - r, x + r, y + r],
+                          fill=(128, 124, 116, 255), outline=(74, 70, 64, 255))
+                for i in range(1, 4):
+                    fx = max(0.0, f - i * 0.045)
+                    tx = self.w * (0.36 + 0.34 * fx)
+                    ty = self.h * (0.48 - 0.20 * math.sin(fx * math.pi))
+                    d.ellipse([tx - 3, ty - 3, tx + 3, ty + 3],
+                              fill=(210, 206, 196, 255))
+        if chave == "noe_diluvio":
+            # Parede abaixo da janela cobre as pernas: só tronco/cabeça fora.
+            d.rectangle([self.w * 0.665, self.h * 0.565,
+                         self.w * 0.845, self.h * 0.72],
+                        fill=(150, 106, 62, 255))
+            for i in range(3):
+                y = self.h * (0.59 + i * 0.045)
+                d.line([self.w * 0.665, y, self.w * 0.845, y],
+                       fill=(116, 80, 46, 255), width=2)
+            d.rectangle([self.w * 0.665, self.h * 0.565,
+                         self.w * 0.845, self.h * 0.72],
+                        outline=(82, 56, 34, 255), width=3)
+        if chave == "jonas_ninive":
+            # Cauda do grande peixe ainda aparecendo no mar.
+            cx, cy = self.w * 0.13, self.h * 0.765
+            mergulho = math.sin(t * 1.6) * self.h * 0.010
+            d.polygon([(cx, cy + mergulho),
+                       (cx - self.w * 0.085, cy - self.h * 0.062 + mergulho),
+                       (cx - self.w * 0.030, cy - self.h * 0.018 + mergulho),
+                       (cx + self.w * 0.030, cy - self.h * 0.018 + mergulho),
+                       (cx + self.w * 0.085, cy - self.h * 0.062 + mergulho)],
+                      fill=(54, 104, 140, 255))
+            d.line([(cx, cy + mergulho),
+                    (cx, cy - self.h * 0.030 + mergulho)],
+                   fill=(38, 78, 110, 255), width=3)
+            d.arc([cx - self.w * 0.13, cy + self.h * 0.015,
+                   cx + self.w * 0.05, cy + self.h * 0.075], 200, 340,
+                  fill=(220, 240, 252, 255), width=3)
+
+    def _desenhar_elenco(self, d, t, duracao):
+        """Personagens certos, na ação certa, para o trecho narrado."""
+        chave = self.chave_cena
+        if chave.startswith("contador_"):
+            if chave == "contador_capa":
+                return
+            ganho = self._numero_cena("ganho") or 0
+            mau = _tem(self.busca_tudo, "mau", "maldade", "bravo", "gritou",
+                       "empurrou", "xingou", "roubou")
+            expr_heroi = "mau" if mau else ("feliz" if ganho else "surpreso")
+            expr_outro = "chorando" if mau else ("surpreso" if ganho else "feliz")
+            # O grupo ATRAVESSA a cidade andando: o cenário desliza no
+            # sentido contrário e ninguém anda parado no lugar.
+            if chave == "contador_gancho":
+                self._p(d, t, duracao, 0.36, 0.858, 1.04, "moderno",
+                        "andar_gesticulando", expressao=expr_heroi)
+                self._p(d, t, duracao, 0.72, 0.858, 0.88, "moderna",
+                        "andar_reagir", fase=1.4, direcao=1,
+                        expressao=expr_outro)
+            elif chave == "contador_twist":
+                self._p(d, t, duracao, 0.32, 0.858, 0.98, "moderno",
+                        "andar_reagir", expressao="surpreso")
+                self._p(d, t, duracao, 0.63, 0.858, 0.90, "moderno2",
+                        "andar_gesticulando", fase=1.1, direcao=1,
+                        expressao="bravo")
+                self._p(d, t, duracao, 0.86, 0.858, 0.80, "moderna",
+                        "andar", fase=2.2, direcao=1, expressao="triste")
+            else:
+                self._p(d, t, duracao, 0.33, 0.858, 1.00, "moderno",
+                        "andar_gesticulando",
+                        expressao=expr_heroi)
+                self._p(d, t, duracao, 0.64, 0.858, 0.88, "moderna",
+                        "andar_reagir", fase=1.5, direcao=1,
+                        expressao=expr_outro)
+                self._p(d, t, duracao, 0.86, 0.858, 0.78, "moderno3",
+                        "andar", fase=2.8, direcao=1,
+                        expressao="surpreso")
+            return
+        prog = min(1.0, max(0.0, t / max(0.1, duracao)))
+        balanco = math.sin(t * (2.6 if self.tempestade else 1.5)) * 0.008
+
+        # ---------------- Jonas ----------------
+        if chave == "jonas_navio":
+            conv = 0.755 + balanco
+            self._p(d, t, duracao, 0.18, conv, 0.84, "marinheiro1", "corda",
+                    fase=0.4, direcao=1)
+            self._p(d, t, duracao, 0.44, conv, 0.92, "jonas", "andar",
+                    objeto="saco", direcao=1)
+            self._p(d, t, duracao, 0.68, conv, 0.86, "marinheiro2", "gesticular",
+                    fase=1.7, direcao=-1)
+            self._p(d, t, duracao, 0.88, conv, 0.84, "marinheiro3", "leme",
+                    fase=2.8, direcao=-1)
+            return
+        if chave == "jonas_tempestade":
+            conv = 0.755 + balanco
+            # A tripulação se reposiciona andando/gesticulando antes do
+            # lançamento: ninguém salta de um lado do convés para o outro
+            # nem some entre uma pose e a seguinte.
+            preparo = _ease_in_out((prog - 0.58) / 0.20)
+            self._p(d, t, duracao, _lerp(0.16, 0.08, preparo), conv, 0.92,
+                    "marinheiro1", "corda", fase=0.2, direcao=1,
+                    expressao="medo")
+            self._p(d, t, duracao, _lerp(0.34, 0.24, preparo), conv, 0.94,
+                    "marinheiro2", "reagir", fase=1.4, direcao=1,
+                    expressao="medo")
+            self._p(d, t, duracao, _lerp(0.76, 0.48, preparo), conv, 0.94,
+                    "marinheiro3", "gesticular", fase=2.6, direcao=-1,
+                    expressao="medo")
+            self._p(d, t, duracao, 0.90, conv, 0.90, "marinheiro2", "leme",
+                    fase=3.4, direcao=-1, expressao="medo")
+            if prog < 0.62:
+                self._p(d, t, duracao, 0.55, conv, 1.0, "jonas", "medo",
+                        expressao="medo")
+            else:
+                # Jonas é levado e lançado pela lateral, em arco até a água,
+                # desenhado na frente para nunca ficar escondido.
+                f = min(1.0, (prog - 0.62) / 0.34)
+                x = 0.55 + 0.43 * f
+                y = conv - 0.20 * math.sin(f * math.pi) + 0.17 * f * f
+                self._p(d, t, duracao, x, y, 1.0, "jonas",
+                        "medo" if f < 0.18 else "reagir",
+                        fase=0.8, direcao=1, expressao="medo")
+            return
+        if chave == "jonas_peixe":
+            # Dentro do grande peixe: costelas, poça e Jonas orando.
+            for i in range(5):
+                x = self.w * (0.14 + i * 0.18)
+                d.arc([x - self.w * 0.16, self.h * 0.16,
+                       x + self.w * 0.16, self.h * 0.92], 270, 90,
+                      fill=(150, 104, 104, 255), width=8)
+            d.ellipse([self.w * 0.18, self.h * 0.82, self.w * 0.82,
+                       self.h * 0.905], fill=(54, 138, 196, 255))
+            for i in range(4):
+                y = self.h * (0.845 + i * 0.016)
+                desloc = (t * 20 + i * 33) % 84
+                for x in range(-84, self.w + 84, 84):
+                    d.arc([x + desloc, y, x + desloc + 42, y + 10], 200, 340,
+                          fill=(190, 226, 250, 255), width=2)
+            self._p(d, t, duracao, 0.50, 0.865, 1.05, "jonas", "orar")
+            return
+        if chave in {"jonas_ninive", "jonas_final"}:
+            self._p(d, t, duracao, 0.34, 0.865, 1.05, "jonas",
+                    "celebrar" if chave == "jonas_final" else "gesticular",
+                    direcao=1, expressao="feliz")
+            for x, papel, fase in ((0.58, "biblico", 0.5),
+                                   (0.72, "mulher", 1.8),
+                                   (0.86, "biblico2", 3.0)):
+                self._p(d, t, duracao, x, 0.865, 0.92, papel,
+                        "celebrar" if chave == "jonas_final" else "gesticular",
+                        fase=fase, direcao=-1, expressao="feliz")
+            return
+
+        # ---------------- Davi e Golias ----------------
+        if chave == "davi_pastor":
+            self._ovelhas_cena(d, t, ((0.16, 0.865, 1.0, 0.0),
+                                      (0.78, 0.865, 1.05, 1.7),
+                                      (0.90, 0.845, 0.82, 3.1),
+                                      (0.30, 0.835, 0.78, 4.4)))
+            self._p(d, t, duracao, 0.50, 0.865, 1.0, "davi", "gesticular",
+                    objeto="harpa", expressao="feliz")
+            return
+        if chave == "davi_golias":
+            # Golias e os filisteus: Davi ainda não entrou na história.
+            self._p(d, t, duracao, 0.62, 0.865, 2.05, "golias", "apontar",
+                    objeto="lanca", direcao=-1, expressao="bravo")
+            for x, papel, fase in ((0.14, "soldado", 0.4),
+                                   (0.28, "soldado2", 1.9),
+                                   (0.88, "soldado", 3.2)):
+                self._p(d, t, duracao, x, 0.865, 0.92, papel, "medo",
+                        fase=fase, direcao=1 if x < 0.5 else -1,
+                        expressao="medo")
+            return
+        if chave in {"davi_medo", "davi_acampamento"}:
+            # Golias longe, do outro lado do vale.
+            self._p(d, t, duracao, 0.91, 0.80, 1.18, "golias", "apontar",
+                    objeto="lanca", direcao=-1, expressao="bravo")
+            if chave == "davi_medo":
+                self._p(d, t, duracao, 0.30, 0.865, 1.12, "rei", "medo",
+                        expressao="medo")
+                for x, papel, fase in ((0.52, "soldado", 0.6),
+                                       (0.68, "soldado2", 2.1)):
+                    self._p(d, t, duracao, x, 0.865, 0.94, papel, "medo",
+                            fase=fase, direcao=1, expressao="medo")
+            else:
+                self._p(d, t, duracao, 0.30, 0.865, 1.0, "davi", "carregar",
+                        objeto="cesta", direcao=1)
+                for x, papel, fase in ((0.54, "soldado", 0.6),
+                                       (0.70, "soldado2", 2.1)):
+                    self._p(d, t, duracao, x, 0.865, 0.94, papel, "gesticular",
+                            fase=fase, direcao=-1)
+            return
+        if chave == "davi_riacho":
+            self._p(d, t, duracao, 0.44, 0.865, 1.0, "davi", "agachar",
+                    objeto="funda", direcao=1)
+            return
+        if chave == "davi_confronto":
+            self._p(d, t, duracao, 0.30, 0.865, 1.0, "davi", "funda",
+                    objeto="funda", direcao=1, expressao="bravo")
+            self._p(d, t, duracao, 0.74, 0.865, 2.05, "golias", "lutar",
+                    objeto="lanca", direcao=-1, expressao="bravo")
+            return
+        if chave == "davi_vitoria":
+            self._p(d, t, duracao, 0.22, 0.865, 1.05, "davi", "celebrar",
+                    objeto="funda", expressao="feliz")
+            # Golias caído de rosto no chão, bem visível.
+            self._p(d, t, duracao, 0.58, 0.885, 1.9, "golias", "caido",
+                    direcao=-1)
+            for x, fase in ((0.90, 0.5),):
+                self._p(d, t, duracao, x, 0.865, 0.90, "soldado", "fugir",
+                        fase=fase, direcao=1, expressao="medo")
+            return
+        if chave == "davi_final":
+            self._ovelhas_cena(d, t, ((0.78, 0.845, 0.82, 1.2),
+                                      (0.90, 0.865, 0.95, 2.8)))
+            self._p(d, t, duracao, 0.42, 0.865, 1.05, "davi", "celebrar",
+                    objeto="cajado", expressao="feliz")
+            return
+
+        # ---------------- Noé ----------------
+        if chave == "noe_inicio":
+            self._p(d, t, duracao, 0.28, 0.865, 1.05, "noe", "orar")
+            self._p(d, t, duracao, 0.58, 0.865, 0.94, "mulher", "gesticular",
+                    fase=1.6, direcao=-1)
+            return
+        if chave == "noe_construcao":
+            self._p(d, t, duracao, 0.30, 0.865, 1.05, "noe", "construir",
+                    objeto="martelo", direcao=1)
+            self._p(d, t, duracao, 0.48, 0.865, 0.94, "biblico", "carregar",
+                    objeto="saco", fase=1.5, direcao=1)
+            for x, papel, fase in ((0.72, "biblico2", 0.7),
+                                   (0.88, "mercador", 2.4)):
+                self._p(d, t, duracao, x, 0.865, 0.92, papel, "gesticular",
+                        fase=fase, direcao=-1)
+            return
+        if chave == "noe_animais":
+            self._p(d, t, duracao, 0.34, 0.865, 1.05, "noe", "apontar",
+                    direcao=1)
+            self._p(d, t, duracao, 0.50, 0.80, 0.90, "mulher", "andar",
+                    fase=1.4, direcao=1)
+            self._desenhar_animal(d, "elefante", self.w * 0.68, self.h * 0.865,
+                                  1.35, t, fase=0.4, direcao=-1)
+            self._desenhar_animal(d, "leao", self.w * 0.90, self.h * 0.865,
+                                  1.10, t, fase=1.8, direcao=-1)
+            self._ovelhas_cena(d, t, ((0.14, 0.865, 0.95, 0.8),
+                                      (0.24, 0.845, 0.80, 2.6)))
+            self._desenhar_animal(d, "pomba", self.w * 0.62, self.h * 0.34,
+                                  0.9, t, fase=0.6, direcao=1)
+            return
+        if chave in {"noe_diluvio", "noe_pomba", "noe_arcoiris"}:
+            if chave == "noe_diluvio":
+                # Noé e a família aparecem na janela alta da arca.
+                self._p(d, t, duracao, 0.715, 0.585, 0.44, "noe", "gesticular")
+                self._p(d, t, duracao, 0.795, 0.585, 0.40, "mulher",
+                        "gesticular", fase=1.6, direcao=-1)
+            elif chave == "noe_pomba":
+                self._p(d, t, duracao, 0.30, 0.815, 1.05, "noe", "apontar",
+                        direcao=1, expressao="feliz")
+                self._p(d, t, duracao, 0.47, 0.815, 0.94, "mulher", "celebrar",
+                        fase=1.5, expressao="feliz")
+                self._desenhar_animal(d, "pomba", self.w * 0.72, self.h * 0.32,
+                                      1.1, t, fase=0.4, direcao=-1)
+            else:
+                self._p(d, t, duracao, 0.34, 0.865, 1.05, "noe", "celebrar",
+                        expressao="feliz")
+                self._p(d, t, duracao, 0.52, 0.865, 0.94, "mulher", "celebrar",
+                        fase=1.5, expressao="feliz")
+                self._p(d, t, duracao, 0.66, 0.865, 0.72, "crianca", "celebrar",
+                        fase=2.7, expressao="feliz")
+                self._ovelhas_cena(d, t, ((0.84, 0.865, 0.95, 0.9),))
+            return
+
+        # ---------------- Moisés ----------------
+        if chave == "moises_escravidao":
+            for x, papel, fase in ((0.24, "biblico", 0.4),
+                                   (0.46, "biblico2", 1.8)):
+                self._p(d, t, duracao, x, 0.865, 0.96, papel, "carregar",
+                        objeto="saco", fase=fase, direcao=1, expressao="medo")
+            self._p(d, t, duracao, 0.68, 0.865, 1.0, "soldado", "apontar",
+                    objeto="lanca", direcao=-1, expressao="bravo")
+            self._p(d, t, duracao, 0.88, 0.865, 1.05, "moises", "gesticular",
+                    objeto="cajado", direcao=-1)
+            return
+        if chave == "moises_sarca":
+            self._p(d, t, duracao, 0.34, 0.865, 1.05, "moises", "orar",
+                    objeto="cajado", direcao=1)
+            return
+        if chave == "moises_palacio":
+            self._p(d, t, duracao, 0.34, 0.865, 1.05, "moises", "apontar",
+                    objeto="cajado", direcao=1, expressao="bravo")
+            self._p(d, t, duracao, 0.68, 0.80, 1.08, "farao", "reagir",
+                    fase=1.2, direcao=-1, expressao="bravo")
+            self._p(d, t, duracao, 0.88, 0.865, 0.94, "soldado", "gesticular",
+                    objeto="lanca", fase=2.5, direcao=-1)
+            return
+        if chave == "moises_pragas":
+            self._p(d, t, duracao, 0.34, 0.865, 1.05, "moises", "celebrar",
+                    objeto="cajado", expressao="bravo")
+            for x, papel, fase in ((0.60, "biblico", 0.6),
+                                   (0.78, "mulher", 2.0)):
+                self._p(d, t, duracao, x, 0.865, 0.94, papel, "reagir",
+                        fase=fase, direcao=-1, expressao="medo")
+            for x, fase in ((0.52, 0.3), (0.68, 1.7), (0.86, 2.9)):
+                self._desenhar_animal(d, "sapo", self.w * x, self.h * 0.90,
+                                      0.85, t, fase=fase, direcao=-1)
+            return
+        if chave in {"moises_mar_aberto", "moises_travessia"}:
+            if chave == "moises_mar_aberto":
+                self._p(d, t, duracao, 0.50, 0.865, 1.08, "moises", "celebrar",
+                        objeto="cajado", expressao="bravo")
+                for x, papel, fase in ((0.40, "biblico", 0.5),
+                                       (0.60, "mulher", 1.9)):
+                    self._p(d, t, duracao, x, 0.865, 0.90, papel, "reagir",
+                            fase=fase, expressao="medo")
+            else:
+                for x, papel, fase, escala in ((0.42, "moises", 0.0, 1.02),
+                                               (0.54, "mulher", 1.4, 0.90),
+                                               (0.62, "biblico", 2.6, 0.92),
+                                               (0.36, "crianca", 3.5, 0.68)):
+                    self._p(d, t, duracao, x, 0.865, escala, papel, "andar",
+                            objeto="cajado" if papel == "moises" else "saco",
+                            fase=fase, direcao=1)
+            return
+        if chave == "moises_final":
+            self._p(d, t, duracao, 0.40, 0.865, 1.08, "moises", "celebrar",
+                    objeto="cajado", expressao="feliz")
+            for x, papel, fase in ((0.60, "mulher", 1.2),
+                                   (0.76, "biblico", 2.4)):
+                self._p(d, t, duracao, x, 0.865, 0.94, papel, "celebrar",
+                        fase=fase, expressao="feliz")
+            return
+
+        # ---------------- José ----------------
+        if chave == "jose_inicio":
+            self._ovelhas_cena(d, t, ((0.86, 0.865, 0.95, 1.0),))
+            self._p(d, t, duracao, 0.42, 0.865, 1.0, "jose", "gesticular",
+                    expressao="feliz")
+            for x, papel, fase in ((0.62, "biblico", 0.6),
+                                   (0.76, "biblico2", 2.0)):
+                self._p(d, t, duracao, x, 0.865, 0.96, papel, "gesticular",
+                        fase=fase, direcao=-1, expressao="bravo")
+            return
+        if chave == "jose_caravana":
+            self._p(d, t, duracao, 0.28, 0.865, 1.0, "jose", "andar",
+                    objeto="saco", direcao=1)
+            self._p(d, t, duracao, 0.46, 0.865, 0.96, "mercador", "andar",
+                    fase=1.5, direcao=1)
+            self._desenhar_animal(d, "camelo", self.w * 0.72, self.h * 0.865,
+                                  1.1, t, fase=0.5, direcao=1)
+            self._desenhar_animal(d, "camelo", self.w * 0.92, self.h * 0.845,
+                                  0.88, t, fase=2.2, direcao=1)
+            return
+        if chave in {"jose_prisao", "jose_sonho"}:
+            self._p(d, t, duracao, 0.30, 0.865, 1.0, "jose",
+                    "orar" if chave == "jose_prisao" else "gesticular",
+                    direcao=1)
+            if chave == "jose_prisao":
+                self._p(d, t, duracao, 0.74, 0.865, 0.96, "soldado", "gesticular",
+                        objeto="lanca", fase=1.4, direcao=-1)
+            else:
+                for x, papel, fase in ((0.68, "servo", 0.6),
+                                       (0.84, "servo2", 2.1)):
+                    self._p(d, t, duracao, x, 0.865, 0.92, papel, "gesticular",
+                            fase=fase, direcao=-1)
+            return
+        if chave == "jose_egito":
+            self._p(d, t, duracao, 0.30, 0.865, 1.05, "jose", "apontar",
+                    direcao=1)
+            for x, papel, fase in ((0.50, "mulher", 0.7),
+                                   (0.64, "biblico", 2.0)):
+                self._p(d, t, duracao, x, 0.865, 0.92, papel, "carregar",
+                        objeto="cesta", fase=fase, direcao=-1)
+            return
+        if chave in {"jose_reencontro", "jose_final"}:
+            self._p(d, t, duracao, 0.42, 0.865, 1.05, "jose",
+                    "abraco" if chave == "jose_reencontro" else "celebrar",
+                    direcao=1, expressao="feliz")
+            self._p(d, t, duracao, 0.58, 0.865, 0.98, "biblico",
+                    "abraco" if chave == "jose_reencontro" else "celebrar",
+                    fase=1.3, direcao=-1, expressao="feliz")
+            self._p(d, t, duracao, 0.76, 0.865, 0.94, "biblico2", "celebrar",
+                    fase=2.6, direcao=-1, expressao="feliz")
+            return
+
+        # ---------------- Daniel ----------------
+        if chave == "daniel_babilonia":
+            self._p(d, t, duracao, 0.42, 0.865, 1.0, "daniel", "andar",
+                    direcao=1)
+            for x, papel, fase in ((0.62, "soldado", 1.2),
+                                   (0.78, "oficial", 2.5)):
+                self._p(d, t, duracao, x, 0.865, 0.96, papel, "andar",
+                        objeto="lanca" if papel == "soldado" else "pergaminho",
+                        fase=fase, direcao=1)
+            return
+        if chave == "daniel_palacio":
+            self._p(d, t, duracao, 0.68, 0.80,
